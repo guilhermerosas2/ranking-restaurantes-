@@ -58,3 +58,18 @@
   .detail-actions .btn{flex:1 1 auto}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* ---- Celular: sem zoom, sem balanço, botões sempre visíveis ---- */
+html,body{overflow-x:hidden;max-width:100%}
+.form-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.field,.field>*{min-width:0;max-width:100%}
+input[type=date]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;min-height:46px}
+@media(max-width:720px){
+  input,select,textarea{font-size:16px!important}
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .modal{padding:0;align-items:stretch}
+  .modal-panel{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;border-left:0;border-right:0;padding:56px 18px 0;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+  .modal-panel.detail-panel{padding:0}
+  .modal-panel h2{font-size:28px}
+  .modal-actions{position:sticky;bottom:0;z-index:2;background:#191915;margin:16px -18px 0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #39372d}
+  .modal-actions .btn{flex:1;padding:15px}
+}
