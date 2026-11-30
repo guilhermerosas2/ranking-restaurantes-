@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11110f">
+  <meta name="description" content="O ranking gastronômico de Guilherme e Bianca.">
+  <title>G&B | Nosso Ranking Gastronômico</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2311110f'/%3E%3Ctext x='32' y='42' font-size='28' text-anchor='middle' fill='%23c8a96b' font-family='Georgia,serif'%3EG%26B%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="app-screen" class="app-screen">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="G&B início"><span class="brand-icon">G<span>&amp;</span>B</span><span class="brand-name">OUR TABLE<br><small>GASTRONOMIC JOURNAL</small></span></a>
+      <div class="sidebar-label">MENU</div>
+      <button type="button" class="nav-item active" id="nav-ranking"><span>✳</span> Nosso ranking</button>
+      <button type="button" class="nav-item" id="nav-add"><span>＋</span> Adicionar restaurante</button>
+      <div class="sidebar-bottom">
+        <div class="couple-chip"><div class="avatar-pair"><i>G</i><i>B</i></div><div><strong>Guilherme &amp; Bianca</strong><small>Nosso diário gastronômico</small></div></div>
+        <div class="sidebar-note">Acesso pelo link · G&amp;B</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="mobile-brand">G<span>&amp;</span>B <small>OUR TABLE</small></div>
+        <div class="topbar-right">
+          <label class="person-switch">AVALIANDO COMO
+            <select id="person-select" aria-label="Escolher quem está avaliando">
+              <option value="Guilherme">Guilherme</option>
+              <option value="Bianca">Bianca</option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div class="hero-text">
+          <p class="eyebrow">NOSSO DIÁRIO GASTRONÔMICO <span>✦</span></p>
+          <h1>Uma mesa,<br><em>duas opiniões.</em></h1>
+          <p>Os lugares que conhecemos, os sabores que descobrimos e as memórias que ficam.</p>
+          <button type="button" id="hero-add" class="btn btn-gold">＋ Registrar uma experiência</button>
+        </div>
+        <div class="hero-art">
+          <div class="hero-art-image"></div>
+          <div class="hero-art-note"><span>THE ART OF</span><strong>GOOD TASTE</strong><i>G&amp;B · PRIVATE COLLECTION</i></div>
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card"><span>RESTAURANTES VISITADOS</span><strong id="stat-count">0</strong><small>lugares registrados</small></article>
+        <article class="stat-card"><span>MELHOR AVALIADO</span><strong id="stat-best">—</strong><small id="stat-best-name">Aguardando experiências</small></article>
+        <article class="stat-card"><span>NOSSA MÉDIA GERAL</span><strong id="stat-average">—</strong><small>média das experiências</small></article>
+      </section>
+
+      <section class="ranking-section" id="ranking-section">
+        <div class="section-heading">
+          <div><p class="eyebrow">A CLASSIFICAÇÃO</p><h2>O nosso <em>top restaurantes.</em></h2><p class="section-subtitle">Cada avaliação conta. O ranking se reorganiza automaticamente.</p></div>
+          <button type="button" id="section-add" class="btn btn-outline">＋ Novo restaurante</button>
+        </div>
+        <div class="toolbar">
+          <div class="search-wrap"><span>⌕</span><input id="search-input" type="search" placeholder="Buscar restaurante..." aria-label="Buscar restaurante"></div>
+          <select id="sort-select" aria-label="Ordenar restaurantes">
+            <option value="score">Maior nota</option>
+            <option value="recent">Mais recentes</option>
+            <option value="oldest">Mais antigos</option>
+            <option value="name">Nome A–Z</option>
+          </select>
+        </div>
+        <div id="ranking-list" class="ranking-list"></div>
+        <div id="no-results" class="empty-state hidden"><h3>Nada encontrado.</h3><p>Nenhum restaurante bate com essa busca.</p></div>
+        <div id="empty-state" class="empty-state hidden">
+          <div class="empty-icon">✳</div>
+          <h3>A primeira página está em branco.</h3>
+          <p>Registrem o primeiro restaurante e comecem a construir o ranking de vocês.</p>
+          <button type="button" class="btn btn-gold" id="empty-add">＋ Adicionar primeiro restaurante</button>
+        </div>
+        <p class="ranking-footnote">G&amp;B · UM RANKING, DUAS PERSPECTIVAS, MUITAS HISTÓRIAS.</p>
+      </section>
+      <footer>Feito com carinho para Guilherme <span>♥</span> Bianca <small>© 2026 · OUR TABLE</small></footer>
+    </main>
+  </div>
+
+  <div id="restaurant-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" data-close="true"></div>
+    <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button type="button" class="modal-close" data-close="true" aria-label="Fechar">×</button>
+      <div class="modal-kicker">G&amp;B · NOVA EXPERIÊNCIA</div>
+      <h2 id="modal-title">Adicionar <em>restaurante.</em></h2>
+      <p class="modal-intro">Guardem os detalhes dessa visita. Cada um tem a sua própria nota, e dá para preencher só uma agora e a outra depois.</p>
+      <form id="restaurant-form" novalidate>
+        <div class="form-grid">
+          <div class="field full"><label for="restaurant-name">Nome do restaurante *</label><input id="restaurant-name" maxlength="100" placeholder="Ex.: La Trattoria" required></div>
+          <div class="field"><label for="visit-date">Data da visita *</label><input id="visit-date" type="date" required></div>
+          <div class="field"><label for="restaurant-city">Cidade / bairro</label><input id="restaurant-city" maxlength="100" placeholder="Ex.: Rio de Janeiro"></div>
+          <div class="field full">
+            <label for="restaurant-photo">Foto do restaurante ou prato</label>
+            <label class="upload-box" for="restaurant-photo"><span class="upload-symbol">＋</span><span id="photo-label"><strong>Escolher uma foto</strong><small>JPG, PNG ou WEBP</small></span><input id="restaurant-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <img id="photo-preview" class="photo-preview hidden" alt="Prévia da foto">
+          </div>
+
+          <div class="field full">
+            <h3 class="rating-person-title">AVALIAÇÃO DO GUILHERME</h3>
+            <label for="guilherme-score">Nota do Guilherme (0 a 10)</label>
+            <input id="guilherme-score" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="Ex.: 8,5">
+            <label for="guilherme-note">Observação do Guilherme</label>
+            <textarea id="guilherme-note" rows="3" maxlength="1500" placeholder="O que você achou da experiência..."></textarea>
+          </div>
+
+          <div class="field full">
+            <h3 class="rating-person-title">AVALIAÇÃO DA BIANCA</h3>
+            <label for="bianca-score">Nota da Bianca (0 a 10)</label>
+            <input id="bianca-score" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="Ex.: 9,0">
+            <label for="bianca-note">Observação da Bianca</label>
+            <textarea id="bianca-note" rows="3" maxlength="1500" placeholder="O que você achou da experiência..."></textarea>
+          </div>
+
+          <div class="field full"><label for="general-note">Observação sobre a visita (opcional)</label><textarea id="general-note" rows="2" maxlength="1000" placeholder="Algum detalhe que vocês querem guardar?"></textarea></div>
+        </div>
+        <p id="restaurant-error" class="form-error" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-quiet" data-close="true">Cancelar</button>
+          <button type="submit" id="save-restaurant" class="btn btn-gold">Salvar experiência</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="detail-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" data-close="true"></div>
+    <section class="modal-panel detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-name">
+      <button type="button" class="modal-close" data-close="true" aria-label="Fechar">×</button>
+      <div id="detail-content"></div>
+    </section>
+  </div>
+</body>
+</html>
