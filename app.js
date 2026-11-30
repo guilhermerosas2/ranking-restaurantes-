@@ -41,13 +41,20 @@ function scoreText(value) {
 function newId() {
   return (crypto.randomUUID && crypto.randomUUID()) || (Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 }
-function myRating(restaurantId) {
-  return ratings.find(r => r.restaurant_id === restaurantId && r.person_name === person);
-}
+
 function ratingSummary(id) {
-  const items = ratings.filter(r => r.restaurant_id === id);
+  const items = ratings.filter(r => r.restaurant_id === id).sort((a, b) =>
+    (b.visit_date || "").localeCompare(a.visit_date || "") || (b.created_at || "").localeCompare(a.created_at || ""));
   const avg = items.length ? items.reduce((a, r) => a + Number(r.score), 0) / items.length : null;
-  return { avg, count: items.length, items };
+  const people = new Set(items.map(i => i.person_name)).size;
+  return { avg, count: items.length, items, people };
+}
+function personStats(items, name) {
+  const mine = items.filter(i => i.person_name === name);
+  return { count: mine.length, avg: mine.length ? mine.reduce((a, r) => a + Number(r.score), 0) / mine.length : null };
+}
+function norm(t) {
+  return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
 }
 function photoUrl(path) {
   if (!path || !sb) return "";
@@ -58,14 +65,24 @@ function removePhoto(path) {
   sb.storage.from(BUCKET).remove([path]).catch(() => {});
 }
 
+/* ---------- modais ---------- */
 function setAppHeight() {
-  const h = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
-  document.documentElement.style.setProperty("--app-h", h + "px");
+  const vv = window.visualViewport;
+  const root = document.documentElement.style;
+  root.setProperty("--app-h", (vv ? vv.height : window.innerHeight) + "px");
+  root.setProperty("--app-top", (vv ? vv.offsetTop : 0) + "px");
 }
 setAppHeight();
 window.addEventListener("resize", setAppHeight);
-if (window.visualViewport) window.visualViewport.addEventListener("resize", setAppHeight);
-
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", setAppHeight);
+  window.visualViewport.addEventListener("scroll", setAppHeight);
+}
+document.addEventListener("focusin", e => {
+  if (e.target.matches("input, textarea, select")) {
+    setTimeout(() => { setAppHeight(); e.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 350);
+  }
+});
 let lockY = 0;
 function lockScroll() {
   if (document.body.style.position === "fixed") return;
@@ -77,12 +94,10 @@ function unlockScroll() {
   Object.assign(document.body.style, { position: "", top: "", left: "", right: "", width: "" });
   window.scrollTo({ top: lockY, behavior: "instant" });
 }
-
-/* ---------- modais ---------- */
 function openModal(id) {
   $(id).classList.remove("hidden");
   $(id).setAttribute("aria-hidden", "false");
-  document.body.style.overflow = "hidden";
+  lockScroll();
 }
 function resetRestaurantForm() {
   delete $("restaurant-form").dataset.editId;
@@ -93,7 +108,7 @@ function closeModal(id) {
   $(id).classList.add("hidden");
   $(id).setAttribute("aria-hidden", "true");
   if (id === "restaurant-modal") resetRestaurantForm();
-  if (document.querySelectorAll(".modal:not(.hidden)").length === 0) document.body.style.overflow = "";
+  if (document.querySelectorAll(".modal:not(.hidden)").length === 0) unlockScroll();
 }
 function syncPersonUI() {
   $("person-select").value = person;
@@ -161,10 +176,10 @@ function render() {
     const photo = r.photo_path
       ? `<img class="rank-photo" src="${esc(photoUrl(r.photo_path))}" alt="Foto de ${esc(r.name)}" loading="lazy">`
       : `<div class="rank-photo placeholder">G&amp;B</div>`;
-    const label = s.count === 2 ? "NOTA DO CASAL" : s.count === 1 ? "NOTA PARCIAL" : "SEM NOTAS";
+    const label = s.people === 2 ? "NOTA DO CASAL" : s.people === 1 ? "NOTA PARCIAL" : "SEM NOTAS";
     return `<article class="rank-card" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="Ver ${esc(r.name)}">
       <div class="rank-number ${pos && pos <= 3 ? "top" : ""}">${pos ? String(pos).padStart(2, "0") : "—"}</div>${photo}
-      <div class="rank-info"><h3>${esc(r.name)}</h3><p>${esc(r.city || "Uma experiência do casal")}</p><div class="rank-meta">${prettyDate(r.visit_date)} · ${s.count}/2 avaliações</div></div>
+      <div class="rank-info"><h3>${esc(r.name)}</h3><p>${esc(r.city || "Uma experiência do casal")}</p><div class="rank-meta">${prettyDate(r.visit_date)} · ${s.count} ${s.count === 1 ? "avaliação" : "avaliações"}</div></div>
       <div class="rank-score"><strong>${scoreText(s.avg)}</strong><small>${label}</small></div><div class="rank-arrow">↗</div>
     </article>`;
   }).join("");
@@ -192,63 +207,82 @@ function openAdd() {
   resetRestaurantForm();
   $("restaurant-error").textContent = "";
   $("visit-date").value = localDate();
+  document.querySelectorAll(".rating-field").forEach(el => el.classList.remove("hidden"));
   clearPhotoUI();
   openModal("restaurant-modal");
-  $("restaurant-name").focus();
+  if (matchMedia("(pointer:fine)").matches) $("restaurant-name").focus();
 }
 
 /* ---------- detalhe ---------- */
 function openDetail(id) {
   const r = restaurants.find(x => x.id === id);
   if (!r) return;
-  const s = ratingSummary(id), mine = myRating(id), img = photoUrl(r.photo_path);
-  const g = s.items.find(x => x.person_name === "Guilherme");
-  const b = s.items.find(x => x.person_name === "Bianca");
+  const s = ratingSummary(id), img = photoUrl(r.photo_path);
+  const box = name => {
+    const p = personStats(s.items, name);
+    return `<div class="rating-box"><span>${name.toUpperCase()}</span><strong>${scoreText(p.avg)}</strong><p>${p.count ? p.count + (p.count === 1 ? " avaliação" : " avaliações") + (p.count > 1 ? " (média)" : "") : "Ainda sem avaliação."}</p></div>`;
+  };
+  const history = s.items.map(it => `
+    <div class="history-item">
+      <div class="history-head"><span>${esc(it.person_name.toUpperCase())} · ${esc(prettyDate(it.visit_date))}</span><strong>${scoreText(it.score)}</strong></div>
+      ${it.note ? `<p>${esc(it.note)}</p>` : ""}
+      <div class="history-actions"><button type="button" class="link-btn" data-edit="${esc(it.id)}">Editar</button><button type="button" class="link-btn" data-del="${esc(it.id)}">Excluir</button></div>
+    </div>`).join("");
   $("detail-content").innerHTML = `
     <div class="detail-cover">${img ? `<img src="${esc(img)}" alt="Foto de ${esc(r.name)}">` : ""}<div class="detail-cover-title"><div class="modal-kicker">NOSSO REGISTRO · ${esc(prettyDate(r.visit_date).toUpperCase())}</div><h2 id="detail-name">${esc(r.name)}</h2></div></div>
     <div class="detail-body">
       <div class="detail-topline"><span>${esc(r.city || "Cidade não informada")}</span><span>MÉDIA <strong class="detail-average">${scoreText(s.avg)}</strong> / 10</span></div>
-      <div class="detail-rating-grid">
-        <div class="rating-box"><span>GUILHERME</span><strong>${scoreText(g?.score)}</strong><p>${esc(g?.note || "Ainda sem avaliação.")}</p></div>
-        <div class="rating-box"><span>BIANCA</span><strong>${scoreText(b?.score)}</strong><p>${esc(b?.note || "Ainda sem avaliação.")}</p></div>
-      </div>
+      <div class="detail-rating-grid">${box("Guilherme")}${box("Bianca")}</div>
+      <div class="history"><h4>HISTÓRICO DE AVALIAÇÕES</h4>${history || '<p class="muted">Nenhuma avaliação ainda.</p>'}</div>
       <div class="detail-general">${r.general_note ? `<strong>LEMBRETE DA VISITA</strong><br>${esc(r.general_note)}` : "<span>Sem observação geral para esta visita.</span>"}</div>
       <div class="detail-actions">
-        <button type="button" class="btn btn-gold" id="edit-my-rating">${mine ? "Editar avaliação de " + esc(person) : "＋ Nota de " + esc(person)}</button>
+        <button type="button" class="btn btn-gold" id="add-rating">＋ Nova avaliação de ${esc(person)}</button>
         <button type="button" class="btn btn-quiet" id="edit-restaurant">Editar restaurante</button>
         <button type="button" class="btn btn-quiet" id="delete-restaurant">Excluir</button>
       </div>
       <div id="inline-rating" class="inline-rating hidden"></div>
     </div>`;
   openModal("detail-modal");
-  $("edit-my-rating").onclick = () => showRatingEditor(r, mine);
+  $("add-rating").onclick = () => showRatingEditor(r, null);
   $("edit-restaurant").onclick = () => showRestaurantEditor(r);
   $("delete-restaurant").onclick = () => deleteRestaurant(r);
+  document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => showRatingEditor(r, ratings.find(x => x.id === b.dataset.edit)));
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteRating(r, b.dataset.del));
 }
 
-function showRatingEditor(r, mine) {
+function showRatingEditor(r, existing) {
+  const who = existing ? existing.person_name : person;
   const box = $("inline-rating");
   box.classList.remove("hidden");
   box.innerHTML = `
-    <div class="field"><label for="edit-score">NOTA DE ${esc(person.toUpperCase())} (0 A 10)</label><input id="edit-score" type="number" min="0" max="10" step="0.1" inputmode="decimal" value="${mine ? esc(mine.score) : ""}" placeholder="Ex.: 8,5"></div>
-    <div class="field" style="margin-top:12px"><label for="edit-note">OBSERVAÇÃO DE ${esc(person.toUpperCase())}</label><textarea id="edit-note" rows="3" maxlength="1500" placeholder="Sua opinião...">${mine ? esc(mine.note || "") : ""}</textarea></div>
-    <button type="button" class="btn btn-gold" id="save-rating" style="margin-top:13px">Salvar avaliação de ${esc(person)}</button>`;
-  $("edit-score").focus();
+    <div class="field"><label for="edit-date">DATA DA VISITA</label><input id="edit-date" type="date" value="${esc(existing?.visit_date || localDate())}"></div>
+    <div class="field" style="margin-top:12px"><label for="edit-score">NOTA DE ${esc(who.toUpperCase())} (0 A 10)</label><input id="edit-score" type="number" min="0" max="10" step="0.1" inputmode="decimal" value="${existing ? esc(existing.score) : ""}" placeholder="Ex.: 8,5"></div>
+    <div class="field" style="margin-top:12px"><label for="edit-note">OBSERVAÇÃO DE ${esc(who.toUpperCase())}</label><textarea id="edit-note" rows="3" maxlength="1500" placeholder="Sua opinião...">${existing ? esc(existing.note || "") : ""}</textarea></div>
+    <button type="button" class="btn btn-gold" id="save-rating" style="margin-top:13px">${existing ? "Salvar alterações" : "Salvar avaliação de " + esc(who)}</button>`;
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
   $("save-rating").onclick = async () => {
     const raw = $("edit-score").value;
     const score = Number(raw);
     if (raw === "" || !Number.isFinite(score) || score < 0 || score > 10) { toast("Informe uma nota entre 0 e 10."); return; }
+    const row = { score, note: $("edit-note").value.trim() || null, visit_date: $("edit-date").value || localDate() };
     const btn = $("save-rating");
     btn.disabled = true;
-    const { error } = await sb.from("gb_ratings").upsert(
-      { restaurant_id: r.id, person_name: person, score, note: $("edit-note").value.trim() },
-      { onConflict: "restaurant_id,person_name" }
-    );
+    const { error } = existing
+      ? await sb.from("gb_ratings").update(row).eq("id", existing.id)
+      : await sb.from("gb_ratings").insert({ ...row, restaurant_id: r.id, person_name: who });
     if (error) { btn.disabled = false; toast("Erro ao salvar a nota: " + error.message); return; }
-    toast("Avaliação salva!");
+    toast(existing ? "Avaliação atualizada!" : "Avaliação adicionada!");
     await loadData();
     openDetail(r.id);
   };
+}
+async function deleteRating(r, ratingId) {
+  if (!confirm("Excluir esta avaliação?")) return;
+  const { error } = await sb.from("gb_ratings").delete().eq("id", ratingId);
+  if (error) { toast("Não foi possível excluir: " + error.message); return; }
+  toast("Avaliação excluída.");
+  await loadData();
+  openDetail(r.id);
 }
 
 function showRestaurantEditor(r) {
@@ -259,12 +293,7 @@ function showRestaurantEditor(r) {
   $("visit-date").value = r.visit_date;
   $("restaurant-city").value = r.city || "";
   $("general-note").value = r.general_note || "";
-  const g = ratings.find(x => x.restaurant_id === r.id && x.person_name === "Guilherme");
-  const b = ratings.find(x => x.restaurant_id === r.id && x.person_name === "Bianca");
-  $("guilherme-score").value = g ? g.score : "";
-  $("guilherme-note").value = g ? g.note || "" : "";
-  $("bianca-score").value = b ? b.score : "";
-  $("bianca-note").value = b ? b.note || "" : "";
+  document.querySelectorAll(".rating-field").forEach(el => el.classList.add("hidden"));
   if (r.photo_path) {
     editingPhotoPath = r.photo_path;
     $("photo-preview").src = photoUrl(r.photo_path);
@@ -344,7 +373,7 @@ async function saveRestaurant(e) {
   errorEl.textContent = "";
   btn.disabled = true;
   btn.textContent = "Salvando...";
-  let newPhoto = null;
+  let newPhoto = null, createdId = null;
   try {
     const editId = form.dataset.editId;
     const payload = {
@@ -355,44 +384,54 @@ async function saveRestaurant(e) {
       updated_at: new Date().toISOString()
     };
     if (!payload.name || !payload.visit_date) throw new Error("Preencha o nome e a data da visita.");
-    const evaluations = readEvaluations();   // valida tudo antes de gravar qualquer coisa
+    const evals = editId ? [] : readEvaluations().filter(ev => ev.score !== null);
 
-    if (selectedPhoto) { newPhoto = await uploadPhoto(selectedPhoto); payload.photo_path = newPhoto; }
+    // mesmo restaurante de novo: soma uma avaliação nova em vez de duplicar
+    let existing = null;
+    if (!editId) {
+      existing = restaurants.find(x => norm(x.name) === norm(payload.name)) || null;
+      if (existing) {
+        if (!evals.length) throw new Error(`"${existing.name}" já está no ranking. Informe pelo menos uma nota para somar uma nova avaliação.`);
+        if (!confirm(`"${existing.name}" já está no ranking.\n\nSomar essas notas como uma nova avaliação nele? (OK = sim, Cancelar = voltar)`)) return;
+      }
+    }
+
+    if (selectedPhoto && (editId || !existing || !existing.photo_path)) newPhoto = await uploadPhoto(selectedPhoto);
 
     let restaurantId = editId;
     if (editId) {
+      if (newPhoto) payload.photo_path = newPhoto;
       const { error } = await sb.from("gb_restaurants").update(payload).eq("id", editId);
       if (error) throw error;
       if (newPhoto) removePhoto(editingPhotoPath);
+    } else if (existing) {
+      restaurantId = existing.id;
+      if (newPhoto) {
+        const { error } = await sb.from("gb_restaurants").update({ photo_path: newPhoto }).eq("id", restaurantId);
+        if (error) throw error;
+      }
     } else {
+      if (newPhoto) payload.photo_path = newPhoto;
       payload.created_by = person;
       const { data, error } = await sb.from("gb_restaurants").insert(payload).select().single();
       if (error) throw error;
-      restaurantId = data.id;
-      // se algo falhar daqui pra frente, um novo clique atualiza em vez de duplicar
-      form.dataset.editId = restaurantId;
-      editingPhotoPath = newPhoto;
-      selectedPhoto = null;
+      restaurantId = createdId = data.id;
     }
 
-    for (const ev of evaluations) {
-      if (ev.score === null) {
-        if (editId) {
-          const { error } = await sb.from("gb_ratings").delete()
-            .eq("restaurant_id", restaurantId).eq("person_name", ev.person_name);
-          if (error) throw error;
-        }
-        continue;
+    if (evals.length) {
+      const rows = evals.map(ev => ({
+        restaurant_id: restaurantId, person_name: ev.person_name, score: ev.score,
+        note: ev.note || null, visit_date: payload.visit_date
+      }));
+      const { error } = await sb.from("gb_ratings").insert(rows);
+      if (error) {
+        if (createdId) { await sb.from("gb_restaurants").delete().eq("id", createdId); removePhoto(newPhoto); }
+        throw error;
       }
-      const { error } = await sb.from("gb_ratings").upsert({
-        restaurant_id: restaurantId, person_name: ev.person_name,
-        score: ev.score, note: ev.note || null, updated_at: new Date().toISOString()
-      }, { onConflict: "restaurant_id,person_name" });
-      if (error) throw error;
     }
 
     closeModal("restaurant-modal");
-    toast(editId ? "Restaurante atualizado!" : "Experiência registrada!");
+    toast(editId ? "Restaurante atualizado!" : existing ? "Nova avaliação somada à média!" : "Experiência registrada!");
     await loadData();
   } catch (err) {
     console.error(err);

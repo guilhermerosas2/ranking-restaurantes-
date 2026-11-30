@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#11110f">
   <meta name="description" content="O ranking gastronômico de Guilherme e Bianca.">
   <title>G&B | Nosso Ranking Gastronômico</title>
@@ -96,7 +96,7 @@
       <button type="button" class="modal-close" data-close="true" aria-label="Fechar">×</button>
       <div class="modal-kicker">G&amp;B · NOVA EXPERIÊNCIA</div>
       <h2 id="modal-title">Adicionar <em>restaurante.</em></h2>
-      <p class="modal-intro">Guardem os detalhes dessa visita. Cada um tem a sua própria nota, e dá para preencher só uma agora e a outra depois.</p>
+      <p class="modal-intro">Guardem os detalhes dessa visita. Cada um dá a sua nota. Se o restaurante já está no ranking, as notas novas entram na média dele.</p>
       <form id="restaurant-form" novalidate>
         <div class="form-grid">
           <div class="field full"><label for="restaurant-name">Nome do restaurante *</label><input id="restaurant-name" maxlength="100" placeholder="Ex.: La Trattoria" required></div>
@@ -108,7 +108,7 @@
             <img id="photo-preview" class="photo-preview hidden" alt="Prévia da foto">
           </div>
 
-          <div class="field full">
+          <div class="field full rating-field">
             <h3 class="rating-person-title">AVALIAÇÃO DO GUILHERME</h3>
             <label for="guilherme-score">Nota do Guilherme (0 a 10)</label>
             <input id="guilherme-score" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="Ex.: 8,5">
@@ -116,7 +116,7 @@
             <textarea id="guilherme-note" rows="3" maxlength="1500" placeholder="O que você achou da experiência..."></textarea>
           </div>
 
-          <div class="field full">
+          <div class="field full rating-field">
             <h3 class="rating-person-title">AVALIAÇÃO DA BIANCA</h3>
             <label for="bianca-score">Nota da Bianca (0 a 10)</label>
             <input id="bianca-score" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="Ex.: 9,0">
