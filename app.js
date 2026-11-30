@@ -58,6 +58,14 @@ function removePhoto(path) {
   sb.storage.from(BUCKET).remove([path]).catch(() => {});
 }
 
+function setAppHeight() {
+  const h = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+  document.documentElement.style.setProperty("--app-h", h + "px");
+}
+setAppHeight();
+window.addEventListener("resize", setAppHeight);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", setAppHeight);
+
 let lockY = 0;
 function lockScroll() {
   if (document.body.style.position === "fixed") return;

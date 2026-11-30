@@ -78,3 +78,10 @@ input[type=date]{display:block;width:100%;-webkit-appearance:none;appearance:non
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 .field{overflow:hidden}
 .modal,.modal-panel{max-width:100vw}
+@media(max-width:720px){
+  .modal{padding:0!important;top:0;bottom:auto;height:var(--app-h,100dvh)}
+  .modal-panel{height:var(--app-h,100dvh)!important;border:0!important;padding-top:56px}
+  .modal-panel.detail-panel{padding-top:0}
+  .modal-actions{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  .modal-close{position:fixed;top:12px;right:10px;z-index:5;background:#191915cc;border-radius:50%}
+}
