@@ -58,6 +58,18 @@ function removePhoto(path) {
   sb.storage.from(BUCKET).remove([path]).catch(() => {});
 }
 
+let lockY = 0;
+function lockScroll() {
+  if (document.body.style.position === "fixed") return;
+  lockY = window.scrollY;
+  Object.assign(document.body.style, { position: "fixed", top: `-${lockY}px`, left: "0", right: "0", width: "100%" });
+}
+function unlockScroll() {
+  if (document.body.style.position !== "fixed") return;
+  Object.assign(document.body.style, { position: "", top: "", left: "", right: "", width: "" });
+  window.scrollTo({ top: lockY, behavior: "instant" });
+}
+
 /* ---------- modais ---------- */
 function openModal(id) {
   $(id).classList.remove("hidden");
