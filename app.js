@@ -14,6 +14,8 @@ const savedPerson = localStorage.getItem("gb-person");
 let person = PEOPLE.includes(savedPerson) ? savedPerson : "Guilherme";
 let restaurants = [], ratings = [];
 let selectedPhoto = null, editingPhotoPath = null, realtimeChannel = null;
+let editingRatingIds = {};
+const RATING_BLOCKS = [["Guilherme", "guilherme", "DO GUILHERME"], ["Bianca", "bianca", "DA BIANCA"]];
 let toastTimer = null, reloadTimer = null;
 
 /* ---------- utilidades ---------- */
@@ -207,7 +209,12 @@ function openAdd() {
   resetRestaurantForm();
   $("restaurant-error").textContent = "";
   $("visit-date").value = localDate();
-  document.querySelectorAll(".rating-field").forEach(el => el.classList.remove("hidden"));
+  editingRatingIds = {};
+  RATING_BLOCKS.forEach(([, key, rotulo]) => {
+    const h = $(key + "-score").closest(".rating-field");
+    h.classList.remove("hidden");
+    h.querySelector("h3").textContent = "AVALIAÇÃO " + rotulo;
+  });
   clearPhotoUI();
   openModal("restaurant-modal");
   if (matchMedia("(pointer:fine)").matches) $("restaurant-name").focus();
@@ -293,11 +300,18 @@ function showRestaurantEditor(r) {
   $("visit-date").value = r.visit_date;
   $("restaurant-city").value = r.city || "";
   $("general-note").value = r.general_note || "";
-  document.querySelectorAll(".rating-field").forEach(el => el.classList.add("hidden"));
-  // quem ainda não avaliou este restaurante vê os campos de nota
-  [["Guilherme", "guilherme-score"], ["Bianca", "bianca-score"]].forEach(([nome, campo]) => {
-    const jaAvaliou = ratings.some(x => x.restaurant_id === r.id && x.person_name === nome);
-    if (!jaAvaliou) $(campo).closest(".rating-field").classList.remove("hidden");
+  // mostra a última avaliação de cada um para poder corrigir a nota aqui mesmo
+  editingRatingIds = {};
+  RATING_BLOCKS.forEach(([nome, key, rotulo]) => {
+    const ultima = ratingSummary(r.id).items.find(x => x.person_name === nome);
+    const bloco = $(key + "-score").closest(".rating-field");
+    bloco.classList.remove("hidden");
+    bloco.querySelector("h3").textContent = "AVALIAÇÃO " + rotulo + (ultima ? " · " + prettyDate(ultima.visit_date) : "");
+    if (ultima) {
+      editingRatingIds[nome] = ultima.id;
+      $(key + "-score").value = ultima.score;
+      $(key + "-note").value = ultima.note || "";
+    }
   });
   if (r.photo_path) {
     editingPhotoPath = r.photo_path;
@@ -423,7 +437,15 @@ async function saveRestaurant(e) {
       restaurantId = createdId = data.id;
     }
 
-    if (evals.length) {
+    if (editId) {
+      for (const ev of evals) {
+        const rid = editingRatingIds[ev.person_name];
+        const res = rid
+          ? await sb.from("gb_ratings").update({ score: ev.score, note: ev.note || null }).eq("id", rid)
+          : await sb.from("gb_ratings").insert({ restaurant_id: editId, person_name: ev.person_name, score: ev.score, note: ev.note || null, visit_date: payload.visit_date });
+        if (res.error) throw res.error;
+      }
+    } else if (evals.length) {
       const rows = evals.map(ev => ({
         restaurant_id: restaurantId, person_name: ev.person_name, score: ev.score,
         note: ev.note || null, visit_date: payload.visit_date
