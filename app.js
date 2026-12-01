@@ -294,6 +294,11 @@ function showRestaurantEditor(r) {
   $("restaurant-city").value = r.city || "";
   $("general-note").value = r.general_note || "";
   document.querySelectorAll(".rating-field").forEach(el => el.classList.add("hidden"));
+  // quem ainda não avaliou este restaurante vê os campos de nota
+  [["Guilherme", "guilherme-score"], ["Bianca", "bianca-score"]].forEach(([nome, campo]) => {
+    const jaAvaliou = ratings.some(x => x.restaurant_id === r.id && x.person_name === nome);
+    if (!jaAvaliou) $(campo).closest(".rating-field").classList.remove("hidden");
+  });
   if (r.photo_path) {
     editingPhotoPath = r.photo_path;
     $("photo-preview").src = photoUrl(r.photo_path);
@@ -384,7 +389,7 @@ async function saveRestaurant(e) {
       updated_at: new Date().toISOString()
     };
     if (!payload.name || !payload.visit_date) throw new Error("Preencha o nome e a data da visita.");
-    const evals = editId ? [] : readEvaluations().filter(ev => ev.score !== null);
+    const evals = readEvaluations().filter(ev => ev.score !== null);
 
     // mesmo restaurante de novo: soma uma avaliação nova em vez de duplicar
     let existing = null;
