@@ -13,7 +13,9 @@ const $ = (id) => document.getElementById(id);
 const savedPerson = localStorage.getItem("gb-person");
 let person = PEOPLE.includes(savedPerson) ? savedPerson : "Guilherme";
 let restaurants = [], ratings = [];
-let selectedPhoto = null, editingPhotoPath = null, realtimeChannel = null;
+let selectedPhotos = [], realtimeChannel = null;
+let photos = [];
+let gal = { id: null, list: [], i: 0 };
 let editingRatingIds = {};
 const RATING_BLOCKS = [["Guilherme", "guilherme", "DO GUILHERME"], ["Bianca", "bianca", "DA BIANCA"]];
 let toastTimer = null, reloadTimer = null;
@@ -61,6 +63,12 @@ function norm(t) {
 function photoUrl(path) {
   if (!path || !sb) return "";
   return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+function photosOf(r) {
+  const list = photos.filter(p => p.restaurant_id === r.id)
+    .map(p => ({ id: p.id, path: p.photo_path, date: p.taken_at || r.visit_date }));
+  if (r.photo_path && !list.some(p => p.path === r.photo_path)) list.push({ id: null, path: r.photo_path, date: r.visit_date });
+  return list.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 function removePhoto(path) {
   if (!path || !sb) return;
@@ -119,9 +127,10 @@ function syncPersonUI() {
 /* ---------- dados ---------- */
 async function loadData() {
   if (!sb) return;
-  const [restRes, rateRes] = await Promise.all([
+  const [restRes, rateRes, photoRes] = await Promise.all([
     sb.from("gb_restaurants").select("*").order("visit_date", { ascending: false }),
-    sb.from("gb_ratings").select("*")
+    sb.from("gb_ratings").select("*"),
+    sb.from("gb_photos").select("*").order("created_at", { ascending: true })
   ]);
   if (restRes.error || rateRes.error) {
     console.error(restRes.error, rateRes.error);
@@ -130,6 +139,8 @@ async function loadData() {
   }
   restaurants = restRes.data || [];
   ratings = rateRes.data || [];
+  if (photoRes.error) console.warn("Galeria indisponível (rode o migracao-fotos.sql no Supabase):", photoRes.error.message);
+  photos = photoRes.error ? [] : (photoRes.data || []);
   render();
 }
 function scheduleReload() {
@@ -192,16 +203,19 @@ function render() {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDetail(card.dataset.id); }
     });
   });
+  $("ranking-list").querySelectorAll("img.rank-photo").forEach(img => img.addEventListener("click", e => {
+    e.stopPropagation();
+    openGallery(img.closest(".rank-card").dataset.id, 0);
+  }));
 }
 
 /* ---------- adicionar ---------- */
 function clearPhotoUI() {
-  selectedPhoto = null;
-  editingPhotoPath = null;
+  selectedPhotos = [];
   $("restaurant-photo").value = "";
   $("photo-preview").removeAttribute("src");
   $("photo-preview").classList.add("hidden");
-  $("photo-label").innerHTML = "<strong>Escolher uma foto</strong><small>JPG, PNG ou WEBP</small>";
+  $("photo-label").innerHTML = "<strong>Escolher fotos</strong><small>Pode escolher várias · JPG, PNG ou WEBP</small>";
 }
 function openAdd() {
   if (!sb) toast(libOk ? "Falta configurar o Supabase no config.js. Dá para preencher, mas só salva depois disso." : "Não consegui carregar a biblioteca do Supabase. Confira a internet.");
@@ -224,7 +238,7 @@ function openAdd() {
 function openDetail(id) {
   const r = restaurants.find(x => x.id === id);
   if (!r) return;
-  const s = ratingSummary(id), img = photoUrl(r.photo_path);
+  const s = ratingSummary(id), pics = photosOf(r), img = photoUrl(r.photo_path || (pics[0] && pics[0].path));
   const box = name => {
     const p = personStats(s.items, name);
     return `<div class="rating-box"><span>${name.toUpperCase()}</span><strong>${scoreText(p.avg)}</strong><p>${p.count ? p.count + (p.count === 1 ? " avaliação" : " avaliações") + (p.count > 1 ? " (média)" : "") : "Ainda sem avaliação."}</p></div>`;
@@ -236,7 +250,7 @@ function openDetail(id) {
       <div class="history-actions"><button type="button" class="link-btn" data-edit="${esc(it.id)}">Editar</button><button type="button" class="link-btn" data-del="${esc(it.id)}">Excluir</button></div>
     </div>`).join("");
   $("detail-content").innerHTML = `
-    <div class="detail-cover">${img ? `<img src="${esc(img)}" alt="Foto de ${esc(r.name)}">` : ""}<div class="detail-cover-title"><div class="modal-kicker">NOSSO REGISTRO · ${esc(prettyDate(r.visit_date).toUpperCase())}</div><h2 id="detail-name">${esc(r.name)}</h2></div></div>
+    <div class="detail-cover${img ? " has-photo" : ""}">${pics.length > 1 ? `<span class="photo-count">${pics.length} fotos</span>` : ""}${img ? `<img src="${esc(img)}" alt="Foto de ${esc(r.name)}">` : ""}<div class="detail-cover-title"><div class="modal-kicker">NOSSO REGISTRO · ${esc(prettyDate(r.visit_date).toUpperCase())}</div><h2 id="detail-name">${esc(r.name)}</h2></div></div>
     <div class="detail-body">
       <div class="detail-topline"><span>${esc(r.city || "Cidade não informada")}</span><span>MÉDIA <strong class="detail-average">${scoreText(s.avg)}</strong> / 10</span></div>
       <div class="detail-rating-grid">${box("Guilherme")}${box("Bianca")}</div>
@@ -250,6 +264,7 @@ function openDetail(id) {
       <div id="inline-rating" class="inline-rating hidden"></div>
     </div>`;
   openModal("detail-modal");
+  if (img) document.querySelector(".detail-cover").onclick = () => openGallery(r.id, 0);
   $("add-rating").onclick = () => showRatingEditor(r, null);
   $("edit-restaurant").onclick = () => showRestaurantEditor(r);
   $("delete-restaurant").onclick = () => deleteRestaurant(r);
@@ -314,10 +329,9 @@ function showRestaurantEditor(r) {
     }
   });
   if (r.photo_path) {
-    editingPhotoPath = r.photo_path;
     $("photo-preview").src = photoUrl(r.photo_path);
     $("photo-preview").classList.remove("hidden");
-    $("photo-label").innerHTML = "<strong>Trocar a foto</strong><small>Deixe como está para manter a atual</small>";
+    $("photo-label").innerHTML = "<strong>Adicionar mais fotos</strong><small>As fotos atuais continuam na galeria</small>";
   }
   $("modal-title").innerHTML = "Editar <em>restaurante.</em>";
   $("save-restaurant").textContent = "Salvar alterações";
@@ -330,10 +344,62 @@ async function deleteRestaurant(r) {
   if (!confirm(`Excluir "${r.name}" e todas as avaliações desse restaurante?`)) return;
   const { error } = await sb.from("gb_restaurants").delete().eq("id", r.id);
   if (error) { toast("Não foi possível excluir: " + error.message); return; }
-  removePhoto(r.photo_path);
+  photosOf(r).forEach(p => removePhoto(p.path));
   closeModal("detail-modal");
   toast("Restaurante excluído.");
   await loadData();
+}
+
+/* ---------- galeria ---------- */
+function openGallery(id, start) {
+  const r = restaurants.find(x => x.id === id);
+  if (!r) return;
+  const list = photosOf(r);
+  if (!list.length) return;
+  gal = { id, list, i: Math.min(Math.max(start || 0, 0), list.length - 1) };
+  $("gallery-title").textContent = r.name;
+  showGallery();
+  openModal("gallery-modal");
+}
+function showGallery() {
+  const p = gal.list[gal.i];
+  $("gallery-img").src = photoUrl(p.path);
+  $("gallery-img").alt = "Foto " + (gal.i + 1);
+  $("gallery-count").textContent = `${gal.i + 1} / ${gal.list.length}`;
+  $("gallery-date").textContent = "Foto de " + prettyDate(p.date);
+  $("gallery-prev").classList.toggle("hidden", gal.list.length < 2);
+  $("gallery-next").classList.toggle("hidden", gal.list.length < 2);
+  $("gallery-thumbs").classList.toggle("hidden", gal.list.length < 2);
+  $("gallery-thumbs").innerHTML = gal.list.map((q, k) =>
+    `<button type="button" class="${k === gal.i ? "on" : ""}" data-k="${k}" aria-label="Foto ${k + 1}"><img src="${esc(photoUrl(q.path))}" alt="" loading="lazy"></button>`).join("");
+  $("gallery-thumbs").querySelectorAll("button").forEach(b => b.onclick = () => { gal.i = Number(b.dataset.k); showGallery(); });
+  const on = $("gallery-thumbs").querySelector(".on");
+  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+}
+function galleryStep(d) {
+  if (gal.list.length < 2) return;
+  gal.i = (gal.i + d + gal.list.length) % gal.list.length;
+  showGallery();
+}
+async function deleteGalleryPhoto() {
+  const p = gal.list[gal.i], r = restaurants.find(x => x.id === gal.id);
+  if (!p || !r || !confirm("Excluir esta foto?")) return;
+  if (p.id) {
+    const { error } = await sb.from("gb_photos").delete().eq("id", p.id);
+    if (error) { toast("Não foi possível excluir: " + error.message); return; }
+  }
+  if (r.photo_path === p.path) {
+    const next = gal.list.find(q => q.path !== p.path);
+    const { error } = await sb.from("gb_restaurants").update({ photo_path: next ? next.path : null }).eq("id", r.id);
+    if (error) { toast("Não foi possível trocar a capa: " + error.message); return; }
+  }
+  removePhoto(p.path);
+  toast("Foto excluída.");
+  await loadData();
+  const again = restaurants.find(x => x.id === gal.id);
+  const left = again ? photosOf(again) : [];
+  if (left.length) { gal.list = left; gal.i = Math.min(gal.i, left.length - 1); showGallery(); openDetail(gal.id); openModal("gallery-modal"); }
+  else { closeModal("gallery-modal"); if (again) openDetail(gal.id); }
 }
 
 /* ---------- foto ---------- */
@@ -392,7 +458,8 @@ async function saveRestaurant(e) {
   errorEl.textContent = "";
   btn.disabled = true;
   btn.textContent = "Salvando...";
-  let newPhoto = null, createdId = null;
+  const newPaths = [];
+  let createdId = null;
   try {
     const editId = form.dataset.editId;
     const payload = {
@@ -415,22 +482,22 @@ async function saveRestaurant(e) {
       }
     }
 
-    if (selectedPhoto && (editId || !existing || !existing.photo_path)) newPhoto = await uploadPhoto(selectedPhoto);
+    for (const f of selectedPhotos) newPaths.push(await uploadPhoto(f));
 
     let restaurantId = editId;
     if (editId) {
-      if (newPhoto) payload.photo_path = newPhoto;
+      const cur = restaurants.find(x => x.id === editId);
+      if (newPaths.length && !(cur && cur.photo_path)) payload.photo_path = newPaths[0];
       const { error } = await sb.from("gb_restaurants").update(payload).eq("id", editId);
       if (error) throw error;
-      if (newPhoto) removePhoto(editingPhotoPath);
     } else if (existing) {
       restaurantId = existing.id;
-      if (newPhoto) {
-        const { error } = await sb.from("gb_restaurants").update({ photo_path: newPhoto }).eq("id", restaurantId);
+      if (newPaths.length && !existing.photo_path) {
+        const { error } = await sb.from("gb_restaurants").update({ photo_path: newPaths[0] }).eq("id", restaurantId);
         if (error) throw error;
       }
     } else {
-      if (newPhoto) payload.photo_path = newPhoto;
+      if (newPaths.length) payload.photo_path = newPaths[0];
       payload.created_by = person;
       const { data, error } = await sb.from("gb_restaurants").insert(payload).select().single();
       if (error) throw error;
@@ -452,13 +519,18 @@ async function saveRestaurant(e) {
       }));
       const { error } = await sb.from("gb_ratings").insert(rows);
       if (error) {
-        if (createdId) { await sb.from("gb_restaurants").delete().eq("id", createdId); removePhoto(newPhoto); }
+        if (createdId) { await sb.from("gb_restaurants").delete().eq("id", createdId); newPaths.forEach(removePhoto); }
         throw error;
       }
     }
 
+    let photoWarn = false;
+    if (newPaths.length) {
+      const { error } = await sb.from("gb_photos").insert(newPaths.map(p => ({ restaurant_id: restaurantId, photo_path: p, taken_at: payload.visit_date })));
+      if (error) { console.error(error); photoWarn = true; }
+    }
     closeModal("restaurant-modal");
-    toast(editId ? "Restaurante atualizado!" : existing ? "Nova avaliação somada à média!" : "Experiência registrada!");
+    toast(photoWarn ? "Salvo, mas a galeria precisa do migracao-fotos.sql no Supabase." : editId ? "Restaurante atualizado!" : existing ? "Nova avaliação somada à média!" : "Experiência registrada!");
     await loadData();
   } catch (err) {
     console.error(err);
@@ -489,10 +561,11 @@ function bind() {
   $("nav-ranking").addEventListener("click", () => $("ranking-section").scrollIntoView({ behavior: "smooth" }));
   $("restaurant-form").addEventListener("submit", saveRestaurant);
   $("restaurant-photo").addEventListener("change", e => {
-    selectedPhoto = e.target.files[0] || null;
-    if (selectedPhoto) {
-      $("photo-label").innerHTML = `<strong>${esc(selectedPhoto.name)}</strong><small>Foto selecionada</small>`;
-      $("photo-preview").src = URL.createObjectURL(selectedPhoto);
+    selectedPhotos = Array.from(e.target.files || []);
+    if (selectedPhotos.length) {
+      const n = selectedPhotos.length;
+      $("photo-label").innerHTML = `<strong>${n === 1 ? esc(selectedPhotos[0].name) : n + " fotos selecionadas"}</strong><small>${n === 1 ? "Foto selecionada" : "Todas entram na galeria"}</small>`;
+      $("photo-preview").src = URL.createObjectURL(selectedPhotos[0]);
       $("photo-preview").classList.remove("hidden");
     }
   });
@@ -500,8 +573,25 @@ function bind() {
   $("search-input").addEventListener("input", render);
   document.querySelectorAll("[data-close='true']").forEach(el =>
     el.addEventListener("click", () => closeModal(el.closest(".modal").id)));
+  $("gallery-prev").addEventListener("click", () => galleryStep(-1));
+  $("gallery-next").addEventListener("click", () => galleryStep(1));
+  $("gallery-del").addEventListener("click", deleteGalleryPhoto);
+  let touchX = null;
+  $("gallery-stage").addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, { passive: true });
+  $("gallery-stage").addEventListener("touchend", e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 50) galleryStep(dx < 0 ? 1 : -1);
+  });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") document.querySelectorAll(".modal:not(.hidden)").forEach(m => closeModal(m.id));
+    const galleryOpen = !$("gallery-modal").classList.contains("hidden");
+    if (galleryOpen && e.key === "ArrowLeft") { galleryStep(-1); return; }
+    if (galleryOpen && e.key === "ArrowRight") { galleryStep(1); return; }
+    if (e.key === "Escape") {
+      if (galleryOpen) { closeModal("gallery-modal"); return; }
+      document.querySelectorAll(".modal:not(.hidden)").forEach(m => closeModal(m.id));
+    }
   });
 }
 

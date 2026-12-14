@@ -27,8 +27,26 @@ create table if not exists public.gb_ratings (
   unique (restaurant_id, person_name)
 );
 
+create table if not exists public.gb_restaurant_photos (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.gb_restaurants(id) on delete cascade,
+  photo_path text not null,
+  taken_on date not null default current_date,
+  created_at timestamptz not null default now()
+);
+
+-- Importa as fotos de capa já cadastradas para a nova galeria sem duplicar.
+insert into public.gb_restaurant_photos (restaurant_id, photo_path, taken_on)
+select r.id, r.photo_path, r.visit_date
+from public.gb_restaurants r
+where r.photo_path is not null and not exists (
+  select 1 from public.gb_restaurant_photos p
+  where p.restaurant_id = r.id and p.photo_path = r.photo_path
+);
+
 alter table public.gb_restaurants enable row level security;
 alter table public.gb_ratings enable row level security;
+alter table public.gb_restaurant_photos enable row level security;
 
 drop policy if exists "Publico pode ver restaurantes G&B" on public.gb_restaurants;
 create policy "Publico pode ver restaurantes G&B"
@@ -59,6 +77,14 @@ on public.gb_ratings for delete to anon, authenticated using (true);
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on public.gb_restaurants to anon, authenticated;
 grant select, insert, update, delete on public.gb_ratings to anon, authenticated;
+grant select, insert, update, delete on public.gb_restaurant_photos to anon, authenticated;
+
+drop policy if exists "Publico pode ver fotos da galeria G&B" on public.gb_restaurant_photos;
+create policy "Publico pode ver fotos da galeria G&B" on public.gb_restaurant_photos for select to anon, authenticated using (true);
+drop policy if exists "Publico pode adicionar fotos da galeria G&B" on public.gb_restaurant_photos;
+create policy "Publico pode adicionar fotos da galeria G&B" on public.gb_restaurant_photos for insert to anon, authenticated with check (true);
+drop policy if exists "Publico pode excluir fotos da galeria G&B" on public.gb_restaurant_photos;
+create policy "Publico pode excluir fotos da galeria G&B" on public.gb_restaurant_photos for delete to anon, authenticated using (true);
 
 insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
 values ('gb-restaurant-photos','gb-restaurant-photos',true,8388608,array['image/jpeg','image/png','image/webp'])
@@ -81,6 +107,11 @@ on storage.objects for delete to anon, authenticated using (bucket_id = 'gb-rest
 do $$
 begin
   alter publication supabase_realtime add table public.gb_restaurants;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.gb_restaurant_photos;
 exception when duplicate_object then null;
 end $$;
 do $$

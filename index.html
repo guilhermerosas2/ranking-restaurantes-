@@ -103,8 +103,8 @@
           <div class="field"><label for="visit-date">Data da visita *</label><input id="visit-date" type="date" required></div>
           <div class="field"><label for="restaurant-city">Cidade / bairro</label><input id="restaurant-city" maxlength="100" placeholder="Ex.: Rio de Janeiro"></div>
           <div class="field full">
-            <label for="restaurant-photo">Foto do restaurante ou prato</label>
-            <label class="upload-box" for="restaurant-photo"><span class="upload-symbol">＋</span><span id="photo-label"><strong>Escolher uma foto</strong><small>JPG, PNG ou WEBP</small></span><input id="restaurant-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <label for="restaurant-photo">Fotos do restaurante ou dos pratos</label>
+            <label class="upload-box" for="restaurant-photo"><span class="upload-symbol">＋</span><span id="photo-label"><strong>Escolher fotos</strong><small>Pode escolher várias · JPG, PNG ou WEBP</small></span><input id="restaurant-photo" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
             <img id="photo-preview" class="photo-preview hidden" alt="Prévia da foto">
           </div>
 
@@ -140,6 +140,21 @@
     <section class="modal-panel detail-panel" role="dialog" aria-modal="true" aria-labelledby="detail-name">
       <button type="button" class="modal-close" data-close="true" aria-label="Fechar">×</button>
       <div id="detail-content"></div>
+    </section>
+  </div>
+
+  <div id="gallery-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" data-close="true"></div>
+    <section class="gallery" role="dialog" aria-modal="true" aria-label="Galeria de fotos">
+      <button type="button" class="modal-close" data-close="true" aria-label="Fechar">×</button>
+      <div class="gallery-top"><strong id="gallery-title"></strong><span id="gallery-count"></span></div>
+      <div class="gallery-stage" id="gallery-stage">
+        <button type="button" class="gallery-nav prev" id="gallery-prev" aria-label="Foto anterior">‹</button>
+        <img id="gallery-img" alt="">
+        <button type="button" class="gallery-nav next" id="gallery-next" aria-label="Próxima foto">›</button>
+      </div>
+      <div class="gallery-caption"><span id="gallery-date"></span><button type="button" class="link-btn" id="gallery-del">Excluir foto</button></div>
+      <div class="gallery-thumbs" id="gallery-thumbs"></div>
     </section>
   </div>
 </body>
