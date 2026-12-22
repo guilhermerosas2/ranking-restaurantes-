@@ -342,7 +342,7 @@ function cardHTML(r, c) {
 function podiumHTML(r, c) {
   return `<article class="podium-card medal-${c.pos}" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="Ver ${esc(shownName(r))}">
     <div class="podium-photo">${photoHTML(r, "podium-img")}<span class="medal">${c.pos}º</span>${c.tied ? '<em class="tie-tag">empate</em>' : ""}</div>
-    <h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>
+    <h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}
     <div class="podium-score band-${band(c.avg)}"><strong>${scoreText(c.avg)}</strong>${scoreBar(c.avg)}</div>
   </article>`;
 }
