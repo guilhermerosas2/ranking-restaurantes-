@@ -454,3 +454,6 @@ body.loading .stat-card small{width:80%;margin-top:6px}
   .tie-tag{top:auto;bottom:4px;right:4px;font-size:8px;padding:2px 5px}
   .medal{width:28px;height:28px;font-size:12px;left:4px;top:4px}
 }
+.rank-address{font-size:.82rem;opacity:.85;margin-top:2px}
+.detail-address{margin:10px 0 4px;font-size:.95rem}
+.field-hint{display:block;margin-top:4px;opacity:.7;font-size:.8rem}

@@ -108,10 +108,22 @@ function canon(value, key) {
 function shortDate(value) {
   return value ? new Date(value + "T12:00:00").toLocaleDateString("pt-BR") : "sem data";
 }
+function addressText(r) {
+  const a = (r.address || "").trim();
+  return /^https?:\/\//i.test(a) ? "" : a;
+}
+function mapQuery(r) {
+  return [splitName(r.name).name, addressText(r), r.city, "Rio de Janeiro", "RJ"].filter(Boolean).join(", ");
+}
 function mapLink(r) {
   const a = (r.address || "").trim();
   if (/^https?:\/\//i.test(a)) return a;
-  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([splitName(r.name).name, a, r.city].filter(Boolean).join(" "));
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(mapQuery(r));
+}
+function directionsLink(r) {
+  const a = (r.address || "").trim();
+  const dest = /^https?:\/\//i.test(a) ? mapQuery(r) : [addressText(r) || splitName(r.name).name, r.city, "Rio de Janeiro", "RJ"].filter(Boolean).join(", ");
+  return "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(dest);
 }
 function webLink(r) {
   const w = (r.website || "").trim();
@@ -323,7 +335,7 @@ function cardHTML(r, c) {
   const label = c.s.people === 2 ? "NOTA DO CASAL" : c.s.people === 1 ? "NOTA PARCIAL" : "SEM NOTAS";
   return `<article class="rank-card" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="Ver ${esc(shownName(r))}">
     <div class="rank-number ${c.pos && c.pos <= 3 && c.mode === "score" ? "top" : ""}">${posNumber(c)}</div>${photoHTML(r, "rank-photo")}
-    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p><div class="rank-meta">${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
+    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}<div class="rank-meta">${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
     <div class="rank-score band-${band(c.avg)}"><strong>${scoreText(c.avg)}</strong>${scoreBar(c.avg)}<small>${label}</small></div><div class="rank-arrow">↗</div>
   </article>`;
 }
@@ -508,7 +520,8 @@ function openDetail(id, opts = {}) {
     return it ? `${name}: ${RETURN_LABEL[it.would_return]}` : null;
   }).filter(Boolean).join(" · ");
   const web = webLink(r);
-  const links = `<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
+  const addr = addressText(r);
+  const links = `${addr ? `<p class="detail-address">📍 ${esc(addr)}${r.city ? " · " + esc(r.city) : ""} · Rio de Janeiro/RJ</p>` : ""}<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a><a href="${esc(directionsLink(r))}" target="_blank" rel="noopener">Como chegar</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
   const historyHTML = s.items.map(it => {
     const crit = CRITERIA.filter(([k]) => it[k + "_score"] !== null && it[k + "_score"] !== undefined)
       .map(([k, l]) => `<span>${l} <b>${scoreText(it[k + "_score"])}</b></span>`).join("");
