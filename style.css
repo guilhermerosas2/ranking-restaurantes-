@@ -459,3 +459,5 @@ body.loading .stat-card small{width:80%;margin-top:6px}
 .field-hint{display:block;margin-top:4px;opacity:.7;font-size:.8rem}
 
 .gallery-info{color:var(--text);text-align:left}.gallery-info h3{margin:4px 0;font:500 22px var(--serif);text-decoration:underline;text-underline-offset:4px}.gallery-info p{margin:4px 0;opacity:.9}.gallery-info span{font-size:13px;opacity:.75}.gallery-actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center}.gallery-add{cursor:pointer}
+
+.visit-folder{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;padding:10px 12px;border:1px solid #514832;border-radius:6px;background:#1d1c17;color:var(--text);font-weight:600}

@@ -335,7 +335,7 @@ function cardHTML(r, c) {
   const label = c.s.people === 2 ? "NOTA DO CASAL" : c.s.people === 1 ? "NOTA PARCIAL" : "SEM NOTAS";
   return `<article class="rank-card" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="Ver ${esc(shownName(r))}">
     <div class="rank-number ${c.pos && c.pos <= 3 && c.mode === "score" ? "top" : ""}">${posNumber(c)}</div>${photoHTML(r, "rank-photo")}
-    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}<div class="rank-meta">${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
+    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}<div class="rank-meta">${[...new Set(c.s.items.map(i=>i.visit_date).filter(Boolean))].length>1?"📁 ":""}${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
     <div class="rank-score band-${band(c.avg)}"><strong>${scoreText(c.avg)}</strong>${scoreBar(c.avg)}<small>${label}</small></div><div class="rank-arrow">↗</div>
   </article>`;
 }
@@ -522,7 +522,15 @@ function openDetail(id, opts = {}) {
   const web = webLink(r);
   const addr = addressText(r);
   const links = `${addr ? `<p class="detail-address">📍 ${esc(addr)}${r.city ? " · " + esc(r.city) : ""} · Rio de Janeiro/RJ</p>` : ""}<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
-  const historyHTML = s.items.map(it => {
+  const byVisit = {};
+  s.items.forEach(it => { const d = it.visit_date || r.visit_date; (byVisit[d] = byVisit[d] || []).push(it); });
+  const visitDates = Object.keys(byVisit).sort().reverse();
+  const historyHTML = visitDates.map(d => {
+    const items = byVisit[d];
+    const avg = items.reduce((a,i)=>a+Number(i.score),0)/items.length;
+    const dayPics = pics.filter(q => q.date === d);
+    const head = visitDates.length > 1 ? `<div class="visit-folder"><span>📁 Visita de ${esc(prettyDate(d))}</span><strong class="band-${band(avg)}">${scoreText(avg)}</strong></div>${dayPics.length?`<button type="button" class="link-btn" data-visit-photos="${esc(d)}">Ver ${dayPics.length} foto(s) desta visita</button>`:""}` : "";
+    return head + items.map(it => {
     const crit = CRITERIA.filter(([k]) => it[k + "_score"] !== null && it[k + "_score"] !== undefined)
       .map(([k, l]) => `<span>${l} <b>${scoreText(it[k + "_score"])}</b></span>`).join("");
     return `
@@ -534,6 +542,7 @@ function openDetail(id, opts = {}) {
       ${it.note ? `<p>${esc(it.note)}</p>` : ""}
       <div class="history-actions"><button type="button" class="link-btn" data-edit="${esc(it.id)}">Editar</button><button type="button" class="link-btn" data-del="${esc(it.id)}">Excluir</button></div>
     </div>`;
+    }).join("");
   }).join("");
   const sub = [r.city, nm.extra && norm(nm.extra) !== norm(r.city || "") ? nm.extra : "", r.cuisine, r.price_range ? `${PRICE_LABEL[r.price_range]} (${PRICE_WORD[r.price_range]})` : ""].filter(Boolean).join(" · ");
   $("detail-content").innerHTML = `
@@ -544,7 +553,7 @@ function openDetail(id, opts = {}) {
       <div class="detail-rating-grid">${box("Guilherme")}${box("Bianca")}</div>
       ${critHTML ? `<div class="crit-grid">${critHTML}</div>` : ""}
       ${retLine ? `<p class="return-line">Voltariam? ${esc(retLine)}</p>` : ""}
-      <div class="history"><h4>HISTÓRICO DE AVALIAÇÕES</h4>${historyHTML || '<p class="muted">Nenhuma avaliação ainda.</p>'}</div>
+      <div class="history"><h4>${visitDates.length>1?"📁 PASTA DE VISITAS · MÉDIA GERAL "+scoreText(s.avg):"HISTÓRICO DE AVALIAÇÕES"}</h4>${historyHTML || '<p class="muted">Nenhuma avaliação ainda.</p>'}</div>
       ${r.general_note ? `<div class="detail-general"><strong>LEMBRETE DA VISITA</strong><br>${esc(r.general_note)}</div>` : ""}
       <div class="detail-actions">
         <button type="button" class="btn btn-gold" id="add-rating">＋ Nova avaliação de ${esc(person)}</button>
@@ -565,6 +574,7 @@ function openDetail(id, opts = {}) {
   $("share-restaurant").onclick = () => shareRestaurant(r, s);
   $("edit-restaurant").onclick = () => showRestaurantEditor(r);
   $("delete-restaurant").onclick = () => deleteRestaurant(r);
+  document.querySelectorAll("[data-visit-photos]").forEach(b => b.onclick = () => { const idx = pics.findIndex(q => q.date === b.dataset.visitPhotos); openGallery(r.id, Math.max(0, idx)); });
   document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => showRatingEditor(r, ratings.find(x => x.id === b.dataset.edit)));
   document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteRating(r, b.dataset.del));
 }
