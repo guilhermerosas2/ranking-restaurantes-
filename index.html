@@ -179,7 +179,13 @@
         <img id="gallery-img" alt="">
         <button type="button" class="gallery-nav next" id="gallery-next" aria-label="Próxima foto">›</button>
       </div>
-      <div class="gallery-caption"><span id="gallery-date"></span><button type="button" class="link-btn" id="gallery-del">Excluir foto</button></div>
+      <div class="gallery-info"><h3 id="gallery-dish"></h3><p id="gallery-desc"></p><span id="gallery-date"></span></div>
+      <div class="gallery-actions">
+        <label class="link-btn gallery-add">＋ Adicionar foto<input type="file" id="gallery-add-input" accept="image/png,image/jpeg,image/webp" hidden></label>
+        <button type="button" class="link-btn" id="gallery-cover">Usar como foto do ranking</button>
+        <button type="button" class="link-btn" id="gallery-edit">Editar prato/descrição/data</button>
+        <button type="button" class="link-btn" id="gallery-del">Excluir foto</button>
+      </div>
       <div class="gallery-thumbs" id="gallery-thumbs"></div>
     </section>
   </div>

@@ -66,8 +66,8 @@ function photoUrl(path) {
 }
 function photosOf(r) {
   const list = photos.filter(p => p.restaurant_id === r.id)
-    .map(p => ({ id: p.id, path: p.photo_path, date: p.taken_at || r.visit_date }));
-  if (r.photo_path && !list.some(p => p.path === r.photo_path)) list.push({ id: null, path: r.photo_path, date: r.visit_date });
+    .map(p => ({ id: p.id, path: p.photo_path, date: p.taken_at || r.visit_date, dish: p.dish || "", description: p.description || "" }));
+  if (r.photo_path && !list.some(p => p.path === r.photo_path)) list.push({ id: null, path: r.photo_path, date: r.visit_date, dish: "", description: "" });
   return list.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 function removePhoto(path) {
@@ -687,7 +687,12 @@ function showGallery() {
   const gr = restaurants.find(x => x.id === gal.id);
   $("gallery-img").alt = `${gr ? altText(gr) : "Foto"}. Foto ${gal.i + 1} de ${gal.list.length}, de ${prettyDate(p.date)}`;
   $("gallery-count").textContent = `${gal.i + 1} / ${gal.list.length}`;
-  $("gallery-date").textContent = "Foto de " + prettyDate(p.date);
+  $("gallery-dish").textContent = p.dish || "Prato sem nome";
+  $("gallery-desc").textContent = p.description || "";
+  $("gallery-desc").classList.toggle("hidden", !p.description);
+  $("gallery-date").textContent = prettyDate(p.date);
+  const gr2 = restaurants.find(x => x.id === gal.id);
+  $("gallery-cover").textContent = gr2 && gr2.photo_path === p.path ? "★ Foto de capa do ranking" : "Usar como foto do ranking";
   $("gallery-prev").classList.toggle("hidden", gal.list.length < 2);
   $("gallery-next").classList.toggle("hidden", gal.list.length < 2);
   $("gallery-thumbs").classList.toggle("hidden", gal.list.length < 2);
@@ -701,6 +706,46 @@ function galleryStep(d) {
   if (gal.list.length < 2) return;
   gal.i = (gal.i + d + gal.list.length) % gal.list.length;
   showGallery();
+}
+async function setGalleryCover() {
+  const p = gal.list[gal.i], r = restaurants.find(x => x.id === gal.id);
+  if (!p || !r) return;
+  const { error } = await sb.from("gb_restaurants").update({ photo_path: p.path }).eq("id", r.id);
+  if (error) { toast("Não foi possível trocar a capa: " + error.message); return; }
+  toast("Foto de capa atualizada.");
+  await loadData(); gal.list = photosOf(restaurants.find(x => x.id === gal.id)); showGallery();
+}
+async function editGalleryPhoto() {
+  const p = gal.list[gal.i]; if (!p) return;
+  const dish = prompt("Nome do prato:", p.dish || ""); if (dish === null) return;
+  const description = prompt("Descrição do prato:", p.description || ""); if (description === null) return;
+  const date = prompt("Data da visita (AAAA-MM-DD):", p.date || ""); if (date === null) return;
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast("Data inválida. Use AAAA-MM-DD."); return; }
+  if (!p.id) { toast("Adicione esta foto pela galeria para poder editar prato e descrição."); return; }
+  const { error } = await sb.from("gb_photos").update({ dish: dish.trim() || null, description: description.trim() || null, taken_at: date || null }).eq("id", p.id);
+  if (error) { toast("Não foi possível salvar. Rode o SQL da galeria no Supabase. " + error.message); return; }
+  toast("Foto atualizada."); await loadData();
+  gal.list = photosOf(restaurants.find(x => x.id === gal.id)); showGallery();
+}
+async function addGalleryPhoto(file) {
+  const r = restaurants.find(x => x.id === gal.id); if (!file || !r) return;
+  const dish = prompt("Nome do prato desta foto:", ""); if (dish === null) return;
+  const description = prompt("Descrição do prato:", ""); if (description === null) return;
+  const date = prompt("Data da visita (AAAA-MM-DD):", new Date().toISOString().slice(0,10)); if (date === null) return;
+  try {
+    toast("Enviando foto...");
+    const path = await uploadPhoto(file);
+    let { error } = await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: path, taken_at: date || null, dish: dish.trim() || null, description: description.trim() || null });
+    if (error) {
+      const retry = await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: path, taken_at: date || null });
+      if (retry.error) throw retry.error;
+      toast("Foto adicionada. Rode o SQL da galeria para salvar nome e descrição do prato.");
+    } else toast("Foto adicionada à galeria.");
+    if (!r.photo_path) await sb.from("gb_restaurants").update({ photo_path: path }).eq("id", r.id);
+    await loadData();
+    gal.list = photosOf(restaurants.find(x => x.id === gal.id));
+    gal.i = Math.max(0, gal.list.findIndex(q => q.path === path)); showGallery();
+  } catch (e) { toast("Não foi possível adicionar: " + e.message); }
 }
 async function deleteGalleryPhoto() {
   const p = gal.list[gal.i], r = restaurants.find(x => x.id === gal.id);
@@ -938,6 +983,9 @@ function bind() {
   $("gallery-prev").addEventListener("click", () => galleryStep(-1));
   $("gallery-next").addEventListener("click", () => galleryStep(1));
   $("gallery-del").addEventListener("click", deleteGalleryPhoto);
+  $("gallery-cover").addEventListener("click", setGalleryCover);
+  $("gallery-edit").addEventListener("click", editGalleryPhoto);
+  $("gallery-add-input").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) addGalleryPhoto(f); });
   let touchX = null;
   $("gallery-stage").addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, { passive: true });
   $("gallery-stage").addEventListener("touchend", e => {
