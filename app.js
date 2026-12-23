@@ -308,10 +308,20 @@ const PAGE = 24;
 let shown = PAGE, loaded = false, routed = false, detailPushed = false;
 const filters = { city: "", cuisine: "", min: "", year: "" };
 
+function visitsOf(items) {
+  const sorted = [...items].sort((a,b)=>(a.visit_date||"").localeCompare(b.visit_date||"") || (a.created_at||"").localeCompare(b.created_at||""));
+  const visits = [];
+  for (const it of sorted) {
+    let v = visits[visits.length-1];
+    if (!v || v.items.some(i=>i.person_name===it.person_name)) { v = { date: it.visit_date, items: [] }; visits.push(v); }
+    v.items.push(it);
+  }
+  return visits.reverse();
+}
 function visitInfo(r, s) {
-  const dates = [...new Set(s.items.map(i => i.visit_date).filter(Boolean))].sort();
-  const last = dates.length ? dates[dates.length - 1] : r.visit_date;
-  return dates.length > 1 ? `Última visita em ${shortDate(last)} · ${dates.length} visitas` : `Visitado em ${shortDate(last)}`;
+  const visits = visitsOf(s.items);
+  const last = visits.length ? visits[0].date : r.visit_date;
+  return visits.length > 1 ? `Última visita em ${shortDate(last)} · ${visits.length} visitas` : `Visitado em ${shortDate(last)}`;
 }
 function subLine(r) {
   const nm = splitName(r.name);
@@ -335,7 +345,7 @@ function cardHTML(r, c) {
   const label = c.s.people === 2 ? "NOTA DO CASAL" : c.s.people === 1 ? "NOTA PARCIAL" : "SEM NOTAS";
   return `<article class="rank-card" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="Ver ${esc(shownName(r))}">
     <div class="rank-number ${c.pos && c.pos <= 3 && c.mode === "score" ? "top" : ""}">${posNumber(c)}</div>${photoHTML(r, "rank-photo")}
-    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}<div class="rank-meta">${[...new Set(c.s.items.map(i=>i.visit_date).filter(Boolean))].length>1?"📁 ":""}${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
+    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}<div class="rank-meta">${visitsOf(c.s.items).length>1?"📁 ":""}${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
     <div class="rank-score band-${band(c.avg)}"><strong>${scoreText(c.avg)}</strong>${scoreBar(c.avg)}<small>${label}</small></div><div class="rank-arrow">↗</div>
   </article>`;
 }
@@ -501,8 +511,8 @@ function openDetail(id, opts = {}) {
   if (!r) return;
   const s = ratingSummary(id), pics = photosOf(r), img = photoUrl(r.photo_path || (pics[0] && pics[0].path));
   const nm = splitName(r.name);
-  const dates = [...new Set(s.items.map(i => i.visit_date).filter(Boolean))].sort();
-  const lastVisit = dates.length ? dates[dates.length - 1] : r.visit_date;
+  const dates = visitsOf(s.items).map(v => v.date);
+  const lastVisit = dates.length ? dates[0] : r.visit_date;
   const box = name => {
     const p = personStats(s.items, name);
     return `<div class="rating-box"><span>${name.toUpperCase()}</span><strong class="band-${band(p.avg)}">${scoreText(p.avg)}</strong><p>${p.count ? p.count + (p.count === 1 ? " avaliação" : " avaliações") + (p.count > 1 ? " (média)" : "") : "Ainda sem avaliação."}</p></div>`;
@@ -535,11 +545,11 @@ function openDetail(id, opts = {}) {
       <div class="history-actions"><button type="button" class="link-btn" data-edit="${esc(it.id)}">Editar</button><button type="button" class="link-btn" data-del="${esc(it.id)}">Excluir</button></div>
     </div>`;
   };
-  const byVisit = {};
-  s.items.forEach(it => { const d = it.visit_date || r.visit_date; (byVisit[d] = byVisit[d] || []).push(it); });
-  const visitDates = Object.keys(byVisit).sort().reverse();
-  const historyHTML = visitDates.map(d => {
-    const items = byVisit[d];
+  const visitList = visitsOf(s.items);
+  const visitDates = visitList.map(v => v.date);
+  const historyHTML = visitList.map(v => {
+    const d = v.date;
+    const items = v.items;
     const avg = items.reduce((a,i)=>a+Number(i.score),0)/items.length;
     const dayPics = pics.filter(q => q.date === d);
     if (visitDates.length > 1) {
