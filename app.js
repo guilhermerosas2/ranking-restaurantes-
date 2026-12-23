@@ -345,14 +345,14 @@ function cardHTML(r, c) {
   const label = c.s.people === 2 ? "NOTA DO CASAL" : c.s.people === 1 ? "NOTA PARCIAL" : "SEM NOTAS";
   return `<article class="rank-card" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="Ver ${esc(shownName(r))}">
     <div class="rank-number ${c.pos && c.pos <= 3 && c.mode === "score" ? "top" : ""}">${posNumber(c)}</div>${photoHTML(r, "rank-photo")}
-    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}<div class="rank-meta">${visitsOf(c.s.items).length>1?"📁 ":""}${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
+    <div class="rank-info"><h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p><div class="rank-meta">${visitsOf(c.s.items).length>1?"📁 ":""}${esc(visitInfo(r, c.s))} · ${c.s.count} ${c.s.count === 1 ? "avaliação" : "avaliações"}</div></div>
     <div class="rank-score band-${band(c.avg)}"><strong>${scoreText(c.avg)}</strong>${scoreBar(c.avg)}<small>${label}</small></div><div class="rank-arrow">↗</div>
   </article>`;
 }
 function podiumHTML(r, c) {
   return `<article class="podium-card medal-${c.pos}" data-id="${esc(r.id)}" tabindex="0" role="button" aria-label="Ver ${esc(shownName(r))}">
     <div class="podium-photo">${photoHTML(r, "podium-img")}<span class="medal">${c.pos}º</span>${c.tied ? '<em class="tie-tag">empate</em>' : ""}</div>
-    <h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>${addressText(r) ? `<div class="rank-address">📍 ${esc(addressText(r))}${r.city ? " · " + esc(r.city) : ""}</div>` : ""}
+    <h3>${esc(shownName(r))}</h3><p>${esc(subLine(r))}</p>
     <div class="podium-score band-${band(c.avg)}"><strong>${scoreText(c.avg)}</strong>${scoreBar(c.avg)}</div>
   </article>`;
 }
@@ -531,7 +531,7 @@ function openDetail(id, opts = {}) {
   }).filter(Boolean).join(" · ");
   const web = webLink(r);
   const addr = addressText(r);
-  const links = `${addr ? `<p class="detail-address">📍 ${esc(addr)}${r.city ? " · " + esc(r.city) : ""} · Rio de Janeiro/RJ</p>` : ""}<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
+  const links = `<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
   const historyItemHTML = it => {
     const crit = CRITERIA.filter(([k]) => it[k + "_score"] !== null && it[k + "_score"] !== undefined)
       .map(([k, l]) => `<span>${l} <b>${scoreText(it[k + "_score"])}</b></span>`).join("");
