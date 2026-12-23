@@ -120,7 +120,7 @@
       <h2 id="modal-title">Adicionar <em>restaurante.</em></h2>
       <p class="modal-intro">Guardem os detalhes dessa visita. Cada um dá a sua nota. Se o restaurante já está no ranking, as notas novas entram na média dele.</p>
       <form id="restaurant-form" novalidate>
-        <div class="form-grid">
+        <details class="baia" open><summary>1 · Informações do restaurante</summary><div class="form-grid">
           <div class="field full"><label for="restaurant-name">Nome do restaurante *</label><input id="restaurant-name" maxlength="100" placeholder="Ex.: La Trattoria" required></div>
           <div class="field"><label for="visit-date">Data da visita *</label><input id="visit-date" type="date" required></div>
           <div class="field"><label for="restaurant-city">Bairro</label><input id="restaurant-city" maxlength="100" placeholder="Ex.: Barra da Tijuca" list="city-list" autocomplete="off"><datalist id="city-list"></datalist></div>
@@ -128,12 +128,8 @@
           <div class="field"><label for="restaurant-price">Faixa de preço</label><select id="restaurant-price"><option value="">Não informar</option><option value="1">$ · econômico</option><option value="2">$$ · moderado</option><option value="3">$$$ · caro</option><option value="4">$$$$ · muito caro</option></select></div>
           <div class="field full"><label for="restaurant-address">Endereço</label><input id="restaurant-address" maxlength="300" placeholder="Ex.: Rua Pico do Andaraí, 185"><small class="field-hint">Escreva rua e número para o endereço aparecer no card. Também aceita link do lugar no Google Maps (compartilhe a ficha do local, não uma rota).</small></div>
           <div class="field full"><label for="restaurant-link">Instagram ou site do restaurante</label><input id="restaurant-link" maxlength="200" placeholder="@restaurante ou https://..."></div>
-          <div class="field full">
-            <label for="restaurant-photo">Fotos do restaurante ou dos pratos</label>
-            <label class="upload-box" for="restaurant-photo"><span class="upload-symbol">＋</span><span id="photo-label"><strong>Escolher fotos</strong><small>Pode escolher várias · JPG, PNG ou WEBP</small></span><input id="restaurant-photo" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
-            <img id="photo-preview" class="photo-preview hidden" alt="Prévia da foto">
-          </div>
-
+</div></details>
+        <details class="baia" open><summary>2 · Avaliação do restaurante</summary><div class="form-grid">
           <div class="field full rating-field">
             <h3 class="rating-person-title">AVALIAÇÃO DO GUILHERME</h3>
             <label for="guilherme-score">Nota do Guilherme (0 a 10)</label>
@@ -151,7 +147,24 @@
           </div>
 
           <div class="field full"><label for="general-note">Observação sobre a visita (opcional)</label><textarea id="general-note" rows="2" maxlength="1000" placeholder="Algum detalhe que vocês querem guardar?"></textarea></div>
-        </div>
+          <div class="field full"><strong id="form-average"></strong></div>
+        </div></details>
+        </div></details>
+        <details class="baia"><summary>3 · Fotos dos pratos</summary><div class="form-grid">
+          <div class="field full">
+            <label for="restaurant-photo">Foto do restaurante</label>
+            <label class="upload-box" for="restaurant-photo"><span class="upload-symbol">＋</span><span id="photo-label"><strong>Escolher fotos</strong><small>Pode escolher várias · JPG, PNG ou WEBP</small></span><input id="restaurant-photo" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+            <img id="photo-preview" class="photo-preview hidden" alt="Prévia da foto">
+          </div>
+          <div class="field full"><h3 class="rating-person-title">PRATO DO GUILHERME</h3>
+            <label for="guilherme-photos">Fotos do prato do Guilherme</label><input id="guilherme-photos" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+            <label for="guilherme-dish-name">Nome do prato</label><input id="guilherme-dish-name" maxlength="140" placeholder="Ex.: Pizza de calabresa">
+            <label for="guilherme-dish-desc">Descrição do prato</label><textarea id="guilherme-dish-desc" rows="2" maxlength="1000"></textarea></div>
+          <div class="field full"><h3 class="rating-person-title">PRATO DA BIANCA</h3>
+            <label for="bianca-photos">Fotos do prato da Bianca</label><input id="bianca-photos" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+            <label for="bianca-dish-name">Nome do prato</label><input id="bianca-dish-name" maxlength="140" placeholder="Ex.: Mil-folhas de chocolate">
+            <label for="bianca-dish-desc">Descrição do prato</label><textarea id="bianca-dish-desc" rows="2" maxlength="1000"></textarea></div>
+</div></details>
         <p id="restaurant-error" class="form-error" role="alert"></p>
         <div class="modal-actions">
           <button type="button" class="btn btn-quiet" data-close="true">Cancelar</button>

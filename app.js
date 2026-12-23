@@ -240,7 +240,7 @@ function openModal(id) {
   lockScroll();
 }
 function resetRestaurantForm() {
-  delete $("restaurant-form").dataset.editId;
+  delete $("restaurant-form").dataset.editId; delete $("restaurant-form").dataset.mode;
   $("modal-title").innerHTML = "Adicionar <em>restaurante.</em>";
   $("save-restaurant").textContent = "Salvar experiência";
 }
@@ -483,6 +483,7 @@ function render() {
 function clearPhotoUI() {
   selectedPhotos = [];
   $("restaurant-photo").value = "";
+  ["guilherme-photos","bianca-photos"].forEach(id => { const el = $(id); if (el) el.value = ""; });
   $("photo-preview").removeAttribute("src");
   $("photo-preview").classList.add("hidden");
   $("photo-label").innerHTML = "<strong>Escolher fotos</strong><small>Pode escolher várias · JPG, PNG ou WEBP</small>";
@@ -594,12 +595,12 @@ function openDetail(id, opts = {}) {
     if (location.hash !== h) { history.pushState({ gb: "detail" }, "", h); detailPushed = true; }
   }
   if (img) document.querySelector(".detail-cover").onclick = () => openGallery(r.id, 0);
-  $("add-rating").onclick = () => showRatingEditor(r, null);
+  $("add-rating").onclick = () => openNewExperience(r);
   $("share-restaurant").onclick = () => shareRestaurant(r, s);
   $("edit-restaurant").onclick = () => showRestaurantEditor(r);
   $("delete-restaurant").onclick = () => deleteRestaurant(r);
   document.querySelectorAll("[data-visit-toggle]").forEach(b => b.onclick = () => { const el = $("visit-" + b.dataset.visitToggle); if (el) el.classList.toggle("hidden"); });
-  document.querySelectorAll("[data-again]").forEach(b => b.onclick = () => showRatingEditor(r, null));
+  document.querySelectorAll("[data-again]").forEach(b => b.onclick = () => openNewExperience(r));
   document.querySelectorAll("[data-visit-photos]").forEach(b => b.onclick = () => { const idx = pics.findIndex(q => q.date === b.dataset.visitPhotos); openGallery(r.id, Math.max(0, idx)); });
   document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => showRatingEditor(r, ratings.find(x => x.id === b.dataset.edit)));
   document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteRating(r, b.dataset.del));
@@ -617,6 +618,15 @@ async function shareRestaurant(r, s) {
   catch (e) { toast("Não consegui copiar. Copie o endereço da barra do navegador."); }
 }
 
+function openNewExperience(r) {
+  showRestaurantEditor(r);
+  $("modal-title").innerHTML = "Nova <em>experiência.</em>";
+  $("save-restaurant").textContent = "Salvar experiência";
+  $("visit-date").value = localDate();
+  editingRatingIds = {};
+  RATING_BLOCKS.forEach(([, key]) => { $(key + "-score").value = ""; $(key + "-note").value = ""; fillExtras(key, {}); });
+  $("restaurant-form").dataset.mode = "experience";
+}
 function showRatingEditor(r, existing) {
   const who = existing ? existing.person_name : person;
   const box = $("inline-rating");
@@ -700,7 +710,7 @@ function showRestaurantEditor(r) {
   }
   $("modal-title").innerHTML = "Editar <em>restaurante.</em>";
   $("save-restaurant").textContent = "Salvar alterações";
-  $("restaurant-form").dataset.editId = r.id;
+  $("restaurant-form").dataset.editId = r.id; delete $("restaurant-form").dataset.mode;
   closeModal("detail-modal");
   openModal("restaurant-modal");
 }
@@ -913,7 +923,13 @@ async function saveRestaurant(e) {
       }
     }
 
-    for (const f of selectedPhotos) newPaths.push(await uploadPhoto(f));
+    const photoGroups = [
+      { files: selectedPhotos, dish: null, description: null },
+      { files: Array.from($("guilherme-photos").files || []), dish: $("guilherme-dish-name").value.trim() || $("guilherme-dish").value.trim() || null, description: $("guilherme-dish-desc").value.trim() || null },
+      { files: Array.from($("bianca-photos").files || []), dish: $("bianca-dish-name").value.trim() || $("bianca-dish").value.trim() || null, description: $("bianca-dish-desc").value.trim() || null }
+    ];
+    const photoRows = [];
+    for (const g of photoGroups) for (const f of g.files) { const path = await uploadPhoto(f); newPaths.push(path); photoRows.push({ photo_path: path, dish: g.dish, description: g.description }); }
 
     let restaurantId = editId;
     if (editId) {
@@ -938,7 +954,12 @@ async function saveRestaurant(e) {
       restaurantId = createdId = data.id;
     }
 
-    if (editId) {
+    if (editId && form.dataset.mode === "experience") {
+      if (!evals.length) throw new Error("Informe pelo menos uma nota para a nova experiência.");
+      const rows = evals.map(ev => withExtras({ restaurant_id: editId, person_name: ev.person_name, score: ev.score, note: ev.note || null, visit_date: payload.visit_date }, ev.extras));
+      const { error } = await sb.from("gb_ratings").insert(rows);
+      if (error) throw error;
+    } else if (editId) {
       for (const ev of evals) {
         const rid = editingRatingIds[ev.person_name];
         const res = rid
@@ -960,7 +981,7 @@ async function saveRestaurant(e) {
 
     let photoWarn = false;
     if (newPaths.length) {
-      const { error } = await sb.from("gb_photos").insert(newPaths.map(p => ({ restaurant_id: restaurantId, photo_path: p, taken_at: payload.visit_date })));
+      const { error } = await sb.from("gb_photos").insert(photoRows.map(p => ({ restaurant_id: restaurantId, taken_at: payload.visit_date, ...p })));
       if (error) { console.error(error); photoWarn = true; }
     }
     closeModal("restaurant-modal");
@@ -971,7 +992,7 @@ async function saveRestaurant(e) {
     errorEl.textContent = dbError(err) || "Ocorreu um erro ao salvar.";
   } finally {
     btn.disabled = false;
-    btn.textContent = form.dataset.editId ? "Salvar alterações" : "Salvar experiência";
+    btn.textContent = form.dataset.mode === "experience" ? "Salvar experiência" : form.dataset.editId ? "Salvar alterações" : "Salvar experiência";
   }
 }
 
@@ -995,6 +1016,10 @@ function bind() {
   ["hero-add", "section-add", "empty-add", "nav-add"].forEach(id => $(id).addEventListener("click", openAdd));
   $("nav-ranking").addEventListener("click", () => $("ranking-section").scrollIntoView({ behavior: "smooth" }));
   $("restaurant-form").addEventListener("submit", saveRestaurant);
+  ["guilherme-score","bianca-score"].forEach(id => $(id).addEventListener("input", () => {
+    const vals = ["guilherme-score","bianca-score"].map(i => Number($(i).value)).filter(v => v > 0);
+    $("form-average").textContent = vals.length ? "Média do casal: " + scoreText(vals.reduce((a,b)=>a+b,0)/vals.length) : "";
+  }));
   $("restaurant-photo").addEventListener("change", e => {
     selectedPhotos = Array.from(e.target.files || []);
     if (selectedPhotos.length) {

@@ -468,3 +468,10 @@ body.loading .stat-card small{width:80%;margin-top:6px}
 .visit-card-info{flex:1;display:flex;flex-direction:column;gap:4px}.visit-card-info strong{font:500 18px var(--serif)}.visit-card-info small{opacity:.75}
 .visit-card-score{text-align:right}.visit-card-score strong{font:500 26px var(--serif);display:block}.visit-card-score small{font-size:9px;letter-spacing:1.5px;opacity:.7}
 .visit-card-body{padding:4px 14px 14px}
+
+.baia{border:1px solid #3a382e;border-radius:8px;margin:14px 0;background:#191915}
+.baia>summary{cursor:pointer;padding:16px;font:500 19px var(--serif);color:var(--gold2);list-style:none}
+.baia>summary::-webkit-details-marker{display:none}
+.baia>summary::after{content:"＋";float:right}
+.baia[open]>summary::after{content:"−"}
+.baia .form-grid{padding:0 16px 16px}
