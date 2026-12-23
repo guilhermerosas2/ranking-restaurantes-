@@ -521,7 +521,7 @@ function openDetail(id, opts = {}) {
   }).filter(Boolean).join(" · ");
   const web = webLink(r);
   const addr = addressText(r);
-  const links = `${addr ? `<p class="detail-address">📍 ${esc(addr)}${r.city ? " · " + esc(r.city) : ""} · Rio de Janeiro/RJ</p>` : ""}<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a><a href="${esc(directionsLink(r))}" target="_blank" rel="noopener">Como chegar</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
+  const links = `${addr ? `<p class="detail-address">📍 ${esc(addr)}${r.city ? " · " + esc(r.city) : ""} · Rio de Janeiro/RJ</p>` : ""}<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
   const historyHTML = s.items.map(it => {
     const crit = CRITERIA.filter(([k]) => it[k + "_score"] !== null && it[k + "_score"] !== undefined)
       .map(([k, l]) => `<span>${l} <b>${scoreText(it[k + "_score"])}</b></span>`).join("");
