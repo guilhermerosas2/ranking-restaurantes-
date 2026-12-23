@@ -128,10 +128,10 @@ function directionsLink(r) {
 function webLink(r) {
   const w = (r.website || "").trim();
   if (!w || /\s/.test(w)) return null;
-  if (w[0] === "@") return { url: "https://www.instagram.com/" + w.slice(1), label: "Instagram " + w };
+  if (w[0] === "@") return { url: "https://www.instagram.com/" + w.slice(1), label: "Instagram" };
   if (/^https?:\/\//i.test(w)) return { url: w, label: /instagram\.com/i.test(w) ? "Instagram" : "Site" };
   if (/[./]/.test(w)) return { url: "https://" + w, label: /instagram\.com/i.test(w) ? "Instagram" : "Site" };
-  return { url: "https://www.instagram.com/" + w, label: "Instagram @" + w };
+  return { url: "https://www.instagram.com/" + w, label: "Instagram" };
 }
 function band(v) {
   if (v === null || v === undefined) return "none";
