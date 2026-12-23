@@ -766,33 +766,42 @@ async function editGalleryPhoto() {
   const dish = prompt("Nome do prato:", p.dish || ""); if (dish === null) return;
   const description = prompt("Descrição do prato:", p.description || ""); if (description === null) return;
   const values = { dish: dish.trim() || null, description: description.trim() || null };
-  const { error } = p.id
-    ? await sb.from("gb_photos").update(values).eq("id", p.id)
-    : await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: p.path, taken_at: p.date || r.visit_date, ...values });
+  let error;
+  if (p.id && p.dish) ({ error } = await sb.from("gb_photos").update(values).eq("restaurant_id", r.id).eq("dish", p.dish));
+  else if (p.id) ({ error } = await sb.from("gb_photos").update(values).eq("id", p.id));
+  else ({ error } = await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: p.path, taken_at: p.date || r.visit_date, ...values }));
   if (error) { toast("Não foi possível salvar: " + error.message); return; }
   toast("Prato atualizado."); await loadData();
   gal.list = photosOf(restaurants.find(x => x.id === gal.id));
   gal.i = Math.max(0, gal.list.findIndex(q => q.path === p.path)); showGallery();
 }
-async function addGalleryPhoto(file) {
-  const r = restaurants.find(x => x.id === gal.id); if (!file || !r) return;
-  const dish = prompt("Nome do prato desta foto:", ""); if (dish === null) return;
-  const description = prompt("Descrição do prato:", ""); if (description === null) return;
-  const date = prompt("Data da visita (AAAA-MM-DD):", new Date().toISOString().slice(0,10)); if (date === null) return;
-  try {
-    toast("Enviando foto...");
-    const path = await uploadPhoto(file);
-    let { error } = await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: path, taken_at: date || null, dish: dish.trim() || null, description: description.trim() || null });
-    if (error) {
-      const retry = await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: path, taken_at: date || null });
-      if (retry.error) throw retry.error;
-      toast("Foto adicionada. Rode o SQL da galeria para salvar nome e descrição do prato.");
-    } else toast("Foto adicionada à galeria.");
-    if (!r.photo_path) await sb.from("gb_restaurants").update({ photo_path: path }).eq("id", r.id);
-    await loadData();
-    gal.list = photosOf(restaurants.find(x => x.id === gal.id));
-    gal.i = Math.max(0, gal.list.findIndex(q => q.path === path)); showGallery();
-  } catch (e) { toast("Não foi possível adicionar: " + e.message); }
+async function addGalleryPhotos(files, mode) {
+  const r = restaurants.find(x => x.id === gal.id), cur = gal.list[gal.i];
+  if (!files.length || !r) return;
+  let dish, description, date;
+  if (mode === "outro") {
+    dish = prompt("Nome do outro prato:", ""); if (dish === null) return;
+    description = prompt("Descrição desse prato:", ""); if (description === null) return;
+    date = cur ? cur.date : r.visit_date;
+  } else {
+    dish = cur ? cur.dish : ""; description = cur ? cur.description : "";
+    date = cur ? cur.date : r.visit_date;
+    if (!dish) { dish = prompt("Nome do prato:", ""); if (dish === null) return;
+      description = prompt("Descrição do prato:", ""); if (description === null) return; }
+  }
+  let lastPath = null;
+  for (const file of files) {
+    try {
+      const path = await uploadPhoto(file); lastPath = path;
+      const { error } = await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: path, taken_at: date || null, dish: (dish||"").trim() || null, description: (description||"").trim() || null });
+      if (error) throw error;
+      if (!r.photo_path) { await sb.from("gb_restaurants").update({ photo_path: path }).eq("id", r.id); r.photo_path = path; }
+    } catch (e) { toast("Uma foto falhou: " + e.message); }
+  }
+  toast(files.length > 1 ? "Fotos adicionadas." : "Foto adicionada.");
+  await loadData();
+  gal.list = photosOf(restaurants.find(x => x.id === gal.id));
+  gal.i = Math.max(0, gal.list.findIndex(q => q.path === lastPath)); showGallery();
 }
 async function deleteGalleryPhoto() {
   const p = gal.list[gal.i], r = restaurants.find(x => x.id === gal.id);
@@ -1032,7 +1041,8 @@ function bind() {
   $("gallery-del").addEventListener("click", deleteGalleryPhoto);
   $("gallery-cover").addEventListener("click", setGalleryCover);
   $("gallery-edit").addEventListener("click", editGalleryPhoto);
-  $("gallery-add-input").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) addGalleryPhoto(f); });
+  $("gallery-add-input").addEventListener("change", e => { const fs = Array.from(e.target.files); e.target.value = ""; addGalleryPhotos(fs, "mesmo"); });
+  $("gallery-other-input").addEventListener("change", e => { const fs = Array.from(e.target.files); e.target.value = ""; addGalleryPhotos(fs, "outro"); });
   let touchX = null;
   $("gallery-stage").addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, { passive: true });
   $("gallery-stage").addEventListener("touchend", e => {
