@@ -461,3 +461,10 @@ body.loading .stat-card small{width:80%;margin-top:6px}
 .gallery-info{color:var(--text);text-align:left}.gallery-info h3{margin:4px 0;font:500 22px var(--serif);text-decoration:underline;text-underline-offset:4px}.gallery-info p{margin:4px 0;opacity:.9}.gallery-info span{font-size:13px;opacity:.75}.gallery-actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center}.gallery-add{cursor:pointer}
 
 .visit-folder{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;padding:10px 12px;border:1px solid #514832;border-radius:6px;background:#1d1c17;color:var(--text);font-weight:600}
+
+.visit-card{border:1px solid #3a382e;border-radius:6px;margin:12px 0;background:#191915;overflow:hidden}
+.visit-card-head{display:flex;align-items:center;gap:14px;width:100%;padding:12px;background:none;border:0;color:var(--text);text-align:left;cursor:pointer}
+.visit-thumb{width:72px;height:72px;object-fit:cover;border-radius:4px;flex:0 0 auto}
+.visit-card-info{flex:1;display:flex;flex-direction:column;gap:4px}.visit-card-info strong{font:500 18px var(--serif)}.visit-card-info small{opacity:.75}
+.visit-card-score{text-align:right}.visit-card-score strong{font:500 26px var(--serif);display:block}.visit-card-score small{font-size:9px;letter-spacing:1.5px;opacity:.7}
+.visit-card-body{padding:4px 14px 14px}

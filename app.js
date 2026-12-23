@@ -522,15 +522,7 @@ function openDetail(id, opts = {}) {
   const web = webLink(r);
   const addr = addressText(r);
   const links = `${addr ? `<p class="detail-address">📍 ${esc(addr)}${r.city ? " · " + esc(r.city) : ""} · Rio de Janeiro/RJ</p>` : ""}<div class="detail-links"><a href="${esc(mapLink(r))}" target="_blank" rel="noopener">Ver no mapa</a>${web ? `<a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.label)}</a>` : ""}</div>`;
-  const byVisit = {};
-  s.items.forEach(it => { const d = it.visit_date || r.visit_date; (byVisit[d] = byVisit[d] || []).push(it); });
-  const visitDates = Object.keys(byVisit).sort().reverse();
-  const historyHTML = visitDates.map(d => {
-    const items = byVisit[d];
-    const avg = items.reduce((a,i)=>a+Number(i.score),0)/items.length;
-    const dayPics = pics.filter(q => q.date === d);
-    const head = visitDates.length > 1 ? `<div class="visit-folder"><span>📁 Visita de ${esc(prettyDate(d))}</span><strong class="band-${band(avg)}">${scoreText(avg)}</strong></div>${dayPics.length?`<button type="button" class="link-btn" data-visit-photos="${esc(d)}">Ver ${dayPics.length} foto(s) desta visita</button>`:""}` : "";
-    return head + items.map(it => {
+  const historyItemHTML = it => {
     const crit = CRITERIA.filter(([k]) => it[k + "_score"] !== null && it[k + "_score"] !== undefined)
       .map(([k, l]) => `<span>${l} <b>${scoreText(it[k + "_score"])}</b></span>`).join("");
     return `
@@ -542,7 +534,29 @@ function openDetail(id, opts = {}) {
       ${it.note ? `<p>${esc(it.note)}</p>` : ""}
       <div class="history-actions"><button type="button" class="link-btn" data-edit="${esc(it.id)}">Editar</button><button type="button" class="link-btn" data-del="${esc(it.id)}">Excluir</button></div>
     </div>`;
-    }).join("");
+  };
+  const byVisit = {};
+  s.items.forEach(it => { const d = it.visit_date || r.visit_date; (byVisit[d] = byVisit[d] || []).push(it); });
+  const visitDates = Object.keys(byVisit).sort().reverse();
+  const historyHTML = visitDates.map(d => {
+    const items = byVisit[d];
+    const avg = items.reduce((a,i)=>a+Number(i.score),0)/items.length;
+    const dayPics = pics.filter(q => q.date === d);
+    if (visitDates.length > 1) {
+      const thumb = dayPics[0] ? dayPics[0].path : r.photo_path;
+      const scores = PEOPLE.map(n => { const it = items.find(i => i.person_name === n); return it ? `${n} ${scoreText(it.score)}` : `${n} —`; }).join(" · ");
+      const inner = items.map(it => historyItemHTML(it)).join("");
+      return `<div class="visit-card"><button type="button" class="visit-card-head" data-visit-toggle="${esc(d)}">
+        ${thumb ? `<img class="visit-thumb" src="${esc(photoUrl(thumb))}" alt="">` : `<div class="visit-thumb placeholder">G&amp;B</div>`}
+        <span class="visit-card-info"><strong>📁 Visita de ${esc(prettyDate(d))}</strong><small>${esc(scores)}${dayPics.length ? " · " + dayPics.length + " foto(s)" : ""}</small></span>
+        <span class="visit-card-score band-${band(avg)}"><strong>${scoreText(avg)}</strong><small>MÉDIA DA VISITA</small></span>
+      </button><div class="visit-card-body hidden" id="visit-${esc(d)}">
+        ${dayPics.length ? `<button type="button" class="link-btn" data-visit-photos="${esc(d)}">Ver fotos desta visita</button>` : ""}
+        ${inner}
+        <button type="button" class="btn btn-gold" data-again="1" style="margin-top:10px">＋ Avaliar novamente este restaurante</button>
+      </div></div>`;
+    }
+    return items.map(it => historyItemHTML(it)).join("");
   }).join("");
   const sub = [r.city, nm.extra && norm(nm.extra) !== norm(r.city || "") ? nm.extra : "", r.cuisine, r.price_range ? `${PRICE_LABEL[r.price_range]} (${PRICE_WORD[r.price_range]})` : ""].filter(Boolean).join(" · ");
   $("detail-content").innerHTML = `
@@ -574,6 +588,8 @@ function openDetail(id, opts = {}) {
   $("share-restaurant").onclick = () => shareRestaurant(r, s);
   $("edit-restaurant").onclick = () => showRestaurantEditor(r);
   $("delete-restaurant").onclick = () => deleteRestaurant(r);
+  document.querySelectorAll("[data-visit-toggle]").forEach(b => b.onclick = () => { const el = $("visit-" + b.dataset.visitToggle); if (el) el.classList.toggle("hidden"); });
+  document.querySelectorAll("[data-again]").forEach(b => b.onclick = () => showRatingEditor(r, null));
   document.querySelectorAll("[data-visit-photos]").forEach(b => b.onclick = () => { const idx = pics.findIndex(q => q.date === b.dataset.visitPhotos); openGallery(r.id, Math.max(0, idx)); });
   document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => showRatingEditor(r, ratings.find(x => x.id === b.dataset.edit)));
   document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteRating(r, b.dataset.del));
@@ -600,6 +616,7 @@ function showRatingEditor(r, existing) {
     <div class="field" style="margin-top:12px"><label for="edit-score">NOTA DE ${esc(who.toUpperCase())} (0 A 10)</label><input id="edit-score" type="number" min="0" max="10" step="0.1" inputmode="decimal" value="${existing ? esc(existing.score) : ""}" placeholder="Ex.: 8,5"></div>
     ${extrasHTML("edit", existing || {})}
     <div class="field" style="margin-top:12px"><label for="edit-note">OBSERVAÇÃO DE ${esc(who.toUpperCase())}</label><textarea id="edit-note" rows="3" maxlength="1500" placeholder="O que pediram, o que mais gostou, se voltaria...">${existing ? esc(existing.note || "") : ""}</textarea><small class="note-hint" id="edit-hint"></small></div>
+    <div class="field" style="margin-top:12px"><label for="edit-photos">FOTOS DESTA VISITA</label><input id="edit-photos" type="file" accept="image/png,image/jpeg,image/webp" multiple><small class="note-hint">Opcional. Entram na galeria com a data e o prato desta visita.</small></div>
     <button type="button" class="btn btn-gold" id="save-rating" style="margin-top:13px">${existing ? "Salvar alterações" : "Salvar avaliação de " + esc(who)}</button>`;
   noteHint($("edit-note"), $("edit-hint"));
   $("edit-note").addEventListener("input", () => noteHint($("edit-note"), $("edit-hint")));
@@ -617,6 +634,14 @@ function showRatingEditor(r, existing) {
       ? await sb.from("gb_ratings").update(row).eq("id", existing.id)
       : await sb.from("gb_ratings").insert({ ...row, restaurant_id: r.id, person_name: who });
     if (error) { btn.disabled = false; toast("Erro ao salvar a nota: " + dbError(error)); return; }
+    const files = Array.from(($("edit-photos") || {}).files || []);
+    for (const f of files) {
+      try {
+        const path = await uploadPhoto(f);
+        await sb.from("gb_photos").insert({ restaurant_id: r.id, photo_path: path, taken_at: row.visit_date, dish: extras.dish || null, description: row.note || null });
+        if (!r.photo_path) { await sb.from("gb_restaurants").update({ photo_path: path }).eq("id", r.id); r.photo_path = path; }
+      } catch (e) { toast("Nota salva, mas uma foto falhou: " + e.message); }
+    }
     toast(existing ? "Avaliação atualizada!" : "Avaliação adicionada!");
     await loadData();
     openDetail(r.id);
